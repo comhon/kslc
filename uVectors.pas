@@ -1,7 +1,7 @@
 
 unit uVectors;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 

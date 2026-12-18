@@ -1,13 +1,13 @@
 unit ufrmLevelMerger;
 
-{$mode objfpc}{$H+}
+{$I ksdefs.inc}
 
 interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
   ComCtrls, uKSRoomView, uKSMapView, uKSLog, udlgInstalledLevelList,
-  uKSRepresentations, udlgDuplicateRooms, uKSAssetImport, IniFiles, fileutil;
+  uKSRepresentations, udlgDuplicateRooms, uKSAssetImport, IniFiles, uKSFiles;
 
 type
 
@@ -82,7 +82,11 @@ var
 
 implementation
 
+{$IFDEF KS_LCL}
 {$R *.lfm}
+{$ELSE}
+{$R *.dfm}
+{$ENDIF}
 
 { TForm1 }
 
@@ -119,7 +123,7 @@ begin
   try
     dlgOpen.InitialDir := edKSPath.Text;
     dlgOpen.Title := 'Where is your Knytt Stories exe:';
-    {$IFDEF WINDOWS}dlgOpen.Filter := 'Knytt Stories Executable|Knytt Stories*.exe';{$ENDIF}
+    {$IFDEF KS_WINDOWS}dlgOpen.Filter := 'Knytt Stories Executable|Knytt Stories*.exe';{$ENDIF}
     if (dlgOpen.Execute()) then
     begin
       fKSDir := IncludeTrailingPathDelimiter(ExtractFilePath(dlgOpen.Filename));
@@ -181,14 +185,14 @@ begin
   try
     if FileExists(aMapFile) then
     begin
-      if not CopyFile(aMapFile,aBackupMap) then
+      if not KSCopyFile(aMapFile,aBackupMap,false) then
       begin
         raise Exception.Create('Cannot back up ' + aMapFile);
       end;
     end;
     if FileExists(aWorldFile) then
     begin
-      if not CopyFile(aWorldFile,aBackupWorld) then
+      if not KSCopyFile(aWorldFile,aBackupWorld,false) then
       begin
         raise Exception.Create('Cannot back up ' + aWorldFile);
       end;
@@ -294,13 +298,13 @@ begin
   aList:=TStringList.Create;
   for k := 0 to 3 do
   begin
-    aList.Add('Layer '+k.ToString);
+    aList.Add('Layer '+IntToStr(k));
     for i := 0 to 9 do
     begin
       aStr:='';
       for j := 0 to 23 do
       begin
-        aStr:=aStr+room.Data.Tile[k].Tile[i,j].ToString;
+        aStr:=aStr+IntToStr(room.Data.Tile[k].Tile[i,j]);
         if j<23 then
         begin
           aStr:=aStr+#9;
@@ -312,13 +316,13 @@ begin
 
   for k := 4 to 7 do
   begin
-    aList.Add('Layer '+k.ToString);
+    aList.Add('Layer '+IntToStr(k));
     for i := 0 to 9 do
     begin
       aStr:='';
       for j := 0 to 23 do
       begin
-        aStr:=aStr+room.Data.Obj[k].Bank[i,j].ToString+':'+room.Data.Obj[k].Obj[i,j].ToString;
+        aStr:=aStr+IntToStr(room.Data.Obj[k].Bank[i,j])+':'+IntToStr(room.Data.Obj[k].Obj[i,j]);
         if j<23 then
         begin
           aStr:=aStr+#9;
@@ -353,7 +357,7 @@ begin
   aIni.Free;
 
   gLog := TKSLog.Create(LOG_INFO);
-  gLog.OnUpdate.Add(@OnLogUpdate);
+  gLog.OnUpdate.Add(OnLogUpdate);
 
   fMapViews[1]:=mvLevel1;
   fMapViews[2]:=mvLevel2;
@@ -404,7 +408,7 @@ begin
     Exit;
   end;
 
-  if SameFileName(ExcludeTrailingPathDelimiter(edLevel1Path.Text), ExcludeTrailingPathDelimiter(edLevel2Path.Text)) then
+  if KSSameFileName(ExcludeTrailingPathDelimiter(edLevel1Path.Text), ExcludeTrailingPathDelimiter(edLevel2Path.Text)) then
   begin
     ShowMessage('The level to merge and the level to merge it into are the same level. Use "Duplicate rooms" in the editor for that.');
     Application.Terminate;
@@ -523,7 +527,7 @@ begin
   uKSRepresentations.gKSDir:=fKSDir;
   aLevel := TKSLevel.Create(gLog);
   InitProgress('Loading level...');
-  aLevel.OnProgress := @OnLoadProgress;
+  aLevel.OnProgress := OnLoadProgress;
   result:=false;
   try
     aLevel.LoadFromFile(ALevelFile);

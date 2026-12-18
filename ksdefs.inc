@@ -13,7 +13,13 @@
 //   KS_FMX      - FireMonkey build; the project must define it (project options)
 //   KS_VCL      - VCL build (default for Delphi when KS_FMX is not defined)
 //   KS_LCL      - LCL build (default for FPC when KS_FMX is not defined)
+//   KS_WINDOWS  - Windows target (MSWINDOWS on old Delphi, WINDOWS on Free Pascal and Delphi XE2+)
+//   KS_UNIX     - Linux / macOS / Android target (UNIX, LINUX or POSIX)
 //   KS_CHECKS   - (set by you) keep range and overflow checking on, for tests
+//
+// Defines you may set in the project options:
+//   KS_JCL      - build with the JEDI Code Library for exception logging (KSLC.dpr, Delphi only)
+//   KS_GZ_DLL   - read and write Map.bin through zlib1.dll instead of the built-in gzip (uKSGz)
 //
 // Rules for the "neutral" units (uKSPixMap and friends): no generics, no for-in,
 // no inline variable declarations, no NativeInt or PtrUInt, no pointer-to-integer
@@ -41,6 +47,22 @@
   {$IFNDEF KS_FMX}
     {$DEFINE KS_VCL}
   {$ENDIF}
+{$ENDIF}
+
+{$IFDEF MSWINDOWS}
+  {$DEFINE KS_WINDOWS}
+{$ENDIF}
+{$IFDEF WINDOWS}
+  {$DEFINE KS_WINDOWS}
+{$ENDIF}
+{$IFDEF UNIX}
+  {$DEFINE KS_UNIX}
+{$ENDIF}
+{$IFDEF LINUX}
+  {$DEFINE KS_UNIX}
+{$ENDIF}
+{$IFDEF POSIX}
+  {$DEFINE KS_UNIX}
 {$ENDIF}
 
 {$IFNDEF KS_CHECKS}

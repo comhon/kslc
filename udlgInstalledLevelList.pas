@@ -1,6 +1,6 @@
 unit udlgInstalledLevelList;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -19,6 +19,7 @@ uses
 	Contnrs,
 	Buttons,
 	IniFiles,
+	uKSFiles,
 	uSettings;
 
 
@@ -135,7 +136,11 @@ implementation
 
 	
 
+{$IFDEF KS_LCL}
 {$R *.lfm}
+{$ELSE}
+{$R *.dfm}
+{$ENDIF}
 
 
 
@@ -212,7 +217,7 @@ begin
             if sr.Name = '..' then continue;
             if sr.Name = '.' then continue;
             wrld := TWorldDesc.Create();
-			wrld.Path := IncludeTrailingpathDelimiter(ConcatPaths([gKSDir,'Worlds',sr.Name]));
+			wrld.Path := IncludeTrailingpathDelimiter(KSConcatPaths([gKSDir,'Worlds',sr.Name]));
 			wrld.DirName := sr.Name;
 			if (not(FileExists(wrld.Path + 'Map.bin')) or not(FileExists(wrld.Path + 'World.ini'))) then
 			begin
@@ -327,7 +332,7 @@ begin
 	begin
 		CurrentWorld := TWorldDesc(Worlds[i]);
 		// parse World.ini for author and name:
-		fnam := ConcatPaths([CurrentWorld.Path,'World.ini']);
+		fnam := KSConcatPaths([CurrentWorld.Path,'World.ini']);
 		if not(FileExists(fnam)) then
 		begin
 			continue;

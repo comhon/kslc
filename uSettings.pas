@@ -1,6 +1,6 @@
 
 unit uSettings;
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -72,7 +72,7 @@ var
 implementation
 
 uses
-	{$IFDEF WINDOWS}Windows,{$ENDIF}
+	{$IFDEF KS_WINDOWS}Windows,{$ENDIF}
 	Forms,
 	SysUtils,
 	Dialogs,
@@ -288,7 +288,7 @@ type
 
 function GetMetrics(Metric: TWindowMetrics): integer;
 begin
-     {$IFDEF WINDOWS}
+     {$IFDEF KS_WINDOWS}
      case Metric of
           smXEdge:
                   result:=GetSystemMetrics(SM_CXEDGE);
@@ -302,7 +302,7 @@ begin
                   result:=GetSystemMetrics(SM_CYMAXIMIZED);
      end;
      {$ENDIF}
-     {$IFDEF UNIX}
+     {$IFDEF KS_UNIX}
      case Metric of
           smXEdge, smYEdge:
                   result:=1;

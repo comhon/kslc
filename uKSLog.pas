@@ -1,11 +1,12 @@
 
 unit uKSLog;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
 uses
+	{$IFDEF KS_WINDOWS}Windows,{$ENDIF}
         Classes,
 		SyncObjs,
         uMultiEvent;

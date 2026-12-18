@@ -1,6 +1,6 @@
 unit udlgRoomView;
 
-{$mode objfpc}{$H+}
+{$I ksdefs.inc}
 
 interface
 
@@ -26,7 +26,11 @@ var
 
 implementation
 
+{$IFDEF KS_LCL}
 {$R *.lfm}
+{$ELSE}
+{$R *.dfm}
+{$ENDIF}
 
 { TdlgRoomView }
 

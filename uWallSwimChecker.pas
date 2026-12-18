@@ -1,7 +1,7 @@
 
 unit uWallSwimChecker;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 

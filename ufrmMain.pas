@@ -1,7 +1,7 @@
 
 unit ufrmMain;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -19,9 +19,6 @@ uses
 	ComCtrls,
 	StdCtrls,
 	uVectors,
-	LCLIntf,
-	Process,
-	uVersionInfo,
 	uKSLog,
 	uKSRepresentations,
 	uKSRoomView,
@@ -330,6 +327,8 @@ var
 implementation
 
 uses
+	uKSFiles,
+	uKSShell,
 	uKSObjects,
 	uSettings,
 	uWallSwimChecker,
@@ -347,7 +346,11 @@ uses
 
 
 
-{$R *.lfm}
+{$IFDEF KS_LCL}
+	{$R *.lfm}
+{$ELSE}
+	{$R *.dfm}
+{$ENDIF}
 
 
 
@@ -1144,7 +1147,7 @@ begin
 	begin
 		if (MessageDlg('There is a newer version on the web: ' + WebVersion + #13#10#13#10'Would you like to go to the download page?', mtConfirmation, mbOKCancel, 0) = mrOK) then
 		begin
-			OpenUrl('http://xoft.cz/KSLC');
+			KSOpenURL('http://xoft.cz/KSLC');
 		end;
 	end;
 end;
@@ -1180,7 +1183,8 @@ var
 	vmaj, vmin, vrel, vbui: word;
 	IsDebug: boolean;
 begin
-    Exit(false);
+	Result := false;
+	Exit;
 	//*h not compatible yet
 	(*
     If not(ParseVersionString(iVersion, vmaj, vmin, vrel, vbui)) then
@@ -1512,27 +1516,6 @@ begin
 end;
 
 
-procedure ShellExecSimple(exename: string; arguments: array of string; startdir: string);
-var
-	proc: TProcess;
-        i: integer;
-begin
-	proc := TProcess.Create(nil);
-	try
-		proc.Executable := exename;
-                for i:= 0 to Length(arguments)-1 do
-                begin
-                     proc.Parameters.Add(arguments[i]);
-                end;
-                proc.CurrentDirectory:=startdir;
-
-		proc.Execute;
-	finally
-		proc.Free;
-	end;
-end;
-
-
 procedure TfrmMain.TestLevelSetPos(iTileCoords: TPoint);
 var
 	fnam: string;
@@ -1546,7 +1529,7 @@ begin
 		end;
 		fLevel.SaveToFile(fLevel.FileName);
 
-		fnam := ConcatPaths([gKSDir,'Saves','TestLevel.temp']);
+		fnam := KSConcatPaths([gKSDir,'Saves','TestLevel.temp']);
 		AssignFile(f, fnam);
 		try
 			Rewrite(f);
@@ -1577,11 +1560,11 @@ begin
 		finally
 			CloseFile(f);
 		end;
-        {$IFDEF WINDOWS}
-        ShellExecSimple( gKSDir + 'Knytt Stories.exe', ['-Mode=Test'], gKSDir);
+        {$IFDEF KS_WINDOWS}
+        KSRunProgram( gKSDir + 'Knytt Stories.exe', ['-Mode=Test'], gKSDir);
         {$ENDIF}
-        {$IFDEF UNIX}
-		ShellExecSimple( 'wine', [gKSDir + 'Knytt Stories.exe','-Mode=Test'], gKSDir);
+        {$IFDEF KS_UNIX}
+		KSRunProgram( 'wine', [gKSDir + 'Knytt Stories.exe','-Mode=Test'], gKSDir);
         {$ENDIF}
 	finally
 		CurrentAction := caInsert;

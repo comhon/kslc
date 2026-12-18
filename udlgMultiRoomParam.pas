@@ -1,6 +1,6 @@
 unit udlgMultiRoomParam;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -104,7 +104,11 @@ uses ufrmMain;
 
 
 
+{$IFDEF KS_LCL}
 {$R *.lfm}
+{$ELSE}
+{$R *.dfm}
+{$ENDIF}
 
 
 

@@ -1,7 +1,7 @@
 
 unit uKSRoomView;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -496,7 +496,7 @@ begin
 	end;
 	if ((fBuffer.Width <> fLayWid) or (fBuffer.Height <> fLayHei)) then
 	begin
-		fBuffer.SetSize(fLayWid, fLayHei);
+		KSBitmapSetSize(fBuffer, fLayWid, fLayHei);
 	end;
 
 	fBuffer.Canvas.Draw(0, 0, fScreenBmp);

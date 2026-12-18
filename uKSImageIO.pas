@@ -56,6 +56,9 @@ procedure KSLoadPNGFile(const FileName: string; Dest: TKSPixMap; out HasAlphaCha
   opaque background before calling this. }
 procedure KSPixMapToBitmap(Src: TKSPixMap; Bmp: TBitmap);
 
+{ TBitmap.SetSize exists in Free Pascal and in Delphi 2009+, not in Delphi 7. }
+procedure KSBitmapSetSize(Bmp: TBitmap; AWidth, AHeight: Integer);
+
 implementation
 
 function KSPNGColorType(const FileName: string): Integer;
@@ -239,5 +242,15 @@ end;
 
 {$ENDIF}
 {$ENDIF}
+
+procedure KSBitmapSetSize(Bmp: TBitmap; AWidth, AHeight: Integer);
+begin
+{$IFDEF KS_VCL}
+  if (Bmp.Width <> AWidth) then Bmp.Width := AWidth;
+  if (Bmp.Height <> AHeight) then Bmp.Height := AHeight;
+{$ELSE}
+  Bmp.SetSize(AWidth, AHeight);
+{$ENDIF}
+end;
 
 end.

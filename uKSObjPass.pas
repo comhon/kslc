@@ -1,7 +1,7 @@
 
 unit uKSObjPass;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 

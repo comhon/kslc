@@ -1,6 +1,6 @@
 unit udlgAbout;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -72,12 +72,16 @@ type
 implementation
 
 uses
-	LCLintf;
+	uKSShell;
 
 
 
 
+{$IFDEF KS_LCL}
 {$R *.lfm}
+{$ELSE}
+{$R *.dfm}
+{$ENDIF}
 
 
 
@@ -85,7 +89,7 @@ uses
 
 procedure TdlgAbout.tlGoToKSClick(Sender: TObject);
 begin
-	OpenURL('http://egomassive.com/ks/');
+	KSOpenURL('http://egomassive.com/ks/');
 end;
 
 
@@ -93,7 +97,7 @@ end;
 
 procedure TdlgAbout.tlGoToSFClick(Sender: TObject);
 begin
-	OpenURL('http://nifflas.lpchip.nl/');
+	KSOpenURL('http://nifflas.lpchip.nl/');
 end;
 
 
@@ -102,7 +106,7 @@ end;
 
 procedure TdlgAbout.tlGoToKSLCClick(Sender: TObject);
 begin
-	OpenURL('http://xoft.cz/KSLC');
+	KSOpenURL('http://xoft.cz/KSLC');
 end;
 
 
