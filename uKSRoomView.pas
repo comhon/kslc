@@ -608,7 +608,7 @@ begin
 	RecomposeRoomImg();
 
 	fRoomBackup := fRoom.Data;
-
+	
 	fShouldCheckLay := false;
 	fShouldRedrawLay := false;
 end;
@@ -677,7 +677,7 @@ begin
 			// already logged by TKSLevel.LoadBackground(); no gradient = nothing drawn
 		end;
 	end;
-
+	
 	if (Assigned(bkg) and not(bkg.Empty)) then
 	begin
 		// the gradient is repeated over the region; its (0,0) sits at (xpofs, ypofs):

@@ -5,7 +5,7 @@ unit udlgInstalledLevelList;
 interface
 
 uses
-    Messages,
+	Messages,
 	SysUtils,
 	Variants,
 	Classes,
@@ -68,8 +68,8 @@ type
 
 		function ShowModal(): integer; override;
 
-        private
-                gKSDir: string;
+	private
+		gKSDir: string;
 
 	protected
 		Worlds: TObjectList;
@@ -78,7 +78,7 @@ type
 
 		procedure OnWorldUpdate(iWorld: TWorldDesc; iWorldName, iAuthor: string);		// TWorldParamUpdater callback
         public
-                property KSDir: string read gKSDir write gKSDir;
+		property KSDir: string read gKSDir write gKSDir;
 	end;
 
 
@@ -198,7 +198,7 @@ var
 	li: TListItem;
 	i: integer;
 begin
-    if not(DirectoryExists(gKSDir)) then
+	if not(DirectoryExists(gKSDir)) then
 	begin
 		Result := mrKSDirNotFound;
 		Exit;
@@ -216,7 +216,7 @@ begin
 		repeat
             if sr.Name = '..' then continue;
             if sr.Name = '.' then continue;
-            wrld := TWorldDesc.Create();
+			wrld := TWorldDesc.Create();
 			wrld.Path := IncludeTrailingpathDelimiter(KSConcatPaths([gKSDir,'Worlds',sr.Name]));
 			wrld.DirName := sr.Name;
 			if (not(FileExists(wrld.Path + 'Map.bin')) or not(FileExists(wrld.Path + 'World.ini'))) then

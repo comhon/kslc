@@ -15,7 +15,7 @@ uses
     
 	{$IFDEF UseCThreads} cthreads,{$ENDIF}
 	Interfaces, 
-    Forms,
+	Forms,
 	Dialogs,
 	Controls,
 	SysUtils,
@@ -171,14 +171,14 @@ end;
 
 
 begin
-  Application.Initialize();
+	Application.Initialize();
   InitializeSettings;
 
 	gLog := TKSLog.Create(LOG_INFO);
 	gLog.Log(LOG_INFO, 'Initializing');
 
     {$IFDEF JCLENA}
-        // initialize JCL debugging:
+	// initialize JCL debugging:
 	JclStackTrackingOptions := [stStack, stAllModules, stExceptFrame];
 	JclHookExceptions();
 	JclAddExceptNotifier(KSLCExceptionNotify);

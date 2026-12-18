@@ -105,7 +105,7 @@ type
 
 { TKSTileset }
 
- TKSTileset = class
+	TKSTileset = class
 	public
 		Number: integer;
 		NeedsLoading: boolean;

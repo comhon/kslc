@@ -43,7 +43,7 @@ type
     Label13: TLabel;
     Label14: TLabel;
 
-    procedure tlGoToKSClick(Sender: TObject);
+		procedure tlGoToKSClick(Sender: TObject);
     procedure tlGoToSFClick(Sender: TObject);
     procedure tlGoToKSLCClick(Sender: TObject);
 	public

@@ -5,7 +5,7 @@ unit uWebVersionCheckThread;
 interface
 
 uses
-        Classes;
+	Classes;
 
 
 
@@ -128,7 +128,7 @@ var
 	pos: cardinal;
 begin
         (*//*h
-        URL := 'http://xoft.cz/KSLC/version_check.php?level_name=' + URLEncode(LevelName) + '&author_name=' + URLEncode(AuthorName) + '&version=' + CurrentVersion;
+	URL := 'http://xoft.cz/KSLC/version_check.php?level_name=' + URLEncode(LevelName) + '&author_name=' + URLEncode(AuthorName) + '&version=' + CurrentVersion;
 
 	hInet := InternetOpen(PChar('KSLC' + CurrentVersion), INTERNET_OPEN_TYPE_PRECONFIG, nil, nil, 0);
 	if not(Assigned(hInet)) then
@@ -155,11 +155,11 @@ begin
 	buffer[pos] := #0;
 	InternetCloseHandle(hData);
 	InternetCloseHandle(hINet);
-    WebVersion := string(buffer);
+	WebVersion := string(buffer);
         *)
     WebVersion := 'ERROR';
-
-    Synchronize(RecvNotify);
+	
+	Synchronize(RecvNotify);
 end;
 
 
@@ -179,3 +179,4 @@ end;
 
 
 end.
+ 

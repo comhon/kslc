@@ -6,8 +6,8 @@ unit uKSMapView;
 interface
 
 uses
-        SysUtils,
-        Classes,
+	SysUtils,
+	Classes,
 	Graphics,
 	Controls,
 	Types,
@@ -24,13 +24,13 @@ type
 
         { TKSMapView }
 
- TKSMapView = class(TGraphicControl)
- protected
+	TKSMapView = class(TGraphicControl)
+	protected
 		fLevel: TKSLevel;
 		fMapStyle: TMapStyle;
 		fXPos, fYPos: integer;
 		fSelection: TList;
-                fAddition: TList;
+		fAddition: TList;
 		fHighlightCenter: boolean;
 		fAllowMultiSelect: boolean;
 		
@@ -41,8 +41,8 @@ type
 		IsMouseDown: boolean;
 		SelectionRect: TVGRect;
 
-                fAdditionOffsetX: integer;
-                fAdditionOffsetY: integer;
+		fAdditionOffsetX: integer;
+		fAdditionOffsetY: integer;
 
 		NumVectors: integer;
 		Vector: array of TVGObject;
@@ -81,7 +81,7 @@ type
 		procedure GoToCoord(iXPos, iYPos: integer);
 
 		procedure CopySelection(iSrc: TList);
-                procedure ClearSelection();
+		procedure ClearSelection();
 
 		function CanvasXToRoomX(x: integer): integer;
 		function CanvasYToRoomY(y: integer): integer;
@@ -90,9 +90,9 @@ type
 
 		property Level: TKSLevel read fLevel write fSetLevel stored false;
 		property Selection: TList read fSelection write fSetSelection stored false;
-                property Addition: TList read fAddition stored false;
-                property AdditionOffsetX: integer read fAdditionOffsetX write fAdditionOffsetX;
-                property AdditionOffsetY: integer read fAdditionOffsetY write fAdditionOffsetY;
+		property Addition: TList read fAddition stored false;
+		property AdditionOffsetX: integer read fAdditionOffsetX write fAdditionOffsetX;
+		property AdditionOffsetY: integer read fAdditionOffsetY write fAdditionOffsetY;
 		property XPos: integer read FXPos write fSetXPos;
 		property YPos: integer read FYPos write fSetYPos;
 
@@ -167,9 +167,9 @@ begin
 	NumVectors := 0;
 	fSelection := TList.Create();
 	SelectionRect := TVGRect.Create(0, 0, 0, 0, $7fff00);
-        fAddition := TList.Create();
+	fAddition := TList.Create();
     SelectionRect.Visible:=false;
-    RegVector(SelectionRect);
+	RegVector(SelectionRect);
 end;
 
 
@@ -181,8 +181,8 @@ begin
 	fSelection.Free();
 	fSelection := nil;
 
-        fAddition.Free();
-        fAddition:=nil;
+	fAddition.Free();
+	fAddition:=nil;
 
 	// do NOT destroy individual vectors, they are owned by clients
 	SetLength(Vector, 0);
@@ -286,11 +286,11 @@ var
 	Wid, Hei: integer;
 	HalfWid, HalfHei: integer;
 	i: integer;
-        oStr: string;
-        oList: TStringList;
+	oStr: string;
+	oList: TStringList;
 begin
-        oList:=TStringList.Create();
-        if not(Assigned(fLevel)) then Exit;
+	oList:=TStringList.Create();
+	if not(Assigned(fLevel)) then Exit;
 	Wid := Self.Width;
 	Hei := Self.Height;
 	HalfWid := Wid div 2;
@@ -340,8 +340,8 @@ begin
 			r.Bottom := y + 8;
 			r.Right := x + 8;
 
-                        oStr:='x'+IntToStr(x)+'y'+IntToStr(y);
-                        oList.Add(oStr);
+			oStr:='x'+IntToStr(x)+'y'+IntToStr(y);
+			oList.Add(oStr);
 
 			bmp.Canvas.FillRect(r);
 			(*
@@ -356,7 +356,7 @@ begin
 			bmp.Canvas.Brush.Color := $00ffff;
 			for i := 0 to Selection.Count - 1 do
 			begin
-                                x := (TKSRoom(Selection[i]).XPos - FXPos) * 8 + HalfWid;
+				x := (TKSRoom(Selection[i]).XPos - FXPos) * 8 + HalfWid;
 				y := (TKSRoom(Selection[i]).YPos - FYPos) * 8 + HalfHei;
 				if (x <= -8) then continue;
 				if (y <= -8) then continue;
@@ -371,20 +371,20 @@ begin
 			end;
 		end;
 
-                if (FAllowMultiSelect and Assigned(Addition)) then
+		if (FAllowMultiSelect and Assigned(Addition)) then
 		begin
 
 			for i := 0 to Addition.Count - 1 do
 			begin
-                                bmp.Canvas.Brush.Color := $00FF00;
-                                x := (TKSRoom(Addition[i]).XPos + AdditionOffsetX - FXPos) * 8 + HalfWid;
+				bmp.Canvas.Brush.Color := $00FF00;
+				x := (TKSRoom(Addition[i]).XPos + AdditionOffsetX - FXPos) * 8 + HalfWid;
 				y := (TKSRoom(Addition[i]).YPos + AdditionOffsetY - FYPos) * 8 + HalfHei;
 				if (x <= -8) then continue;
 				if (y <= -8) then continue;
 				if (x > Wid) then continue;
 				if (y > Hei) then continue;
-                                oStr:='x'+IntToStr(x)+'y'+IntToStr(y);
-                                if oList.IndexOf(oStr)<>-1 then
+				oStr:='x'+IntToStr(x)+'y'+IntToStr(y);
+				if oList.IndexOf(oStr)<>-1 then
                                 begin
                                      bmp.Canvas.Brush.Color := $0000FF;
                                 end;
@@ -417,7 +417,7 @@ begin
 		Self.Canvas.Draw(0, 0, bmp);
 	finally
 		bmp.Free();
-                oList.Free();
+		oList.Free();
 	end;
 end;
 
@@ -486,8 +486,8 @@ end;
 procedure TKSMapView.ClearSelection();
 begin
   Selection.Clear;
-  RoomSelectionChanged();
-  Invalidate();
+	RoomSelectionChanged();
+	Invalidate();
 end;
 
 
@@ -592,8 +592,8 @@ begin
 			IsMouseDown := true;
 			if (FAllowMultiSelect) then
 			begin
-                SelectionRect.Visible := true;
-                BeginX := CanvasXToRoomX(X);
+				SelectionRect.Visible := true;
+				BeginX := CanvasXToRoomX(X);
 				EndX := BeginX;
 				BeginY := CanvasYToRoomY(Y);
 				EndY := BeginY;

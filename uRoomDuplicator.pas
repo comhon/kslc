@@ -33,12 +33,12 @@ type
 
         { TRoomDuplicator }
 
- TRoomDuplicator = class
+	TRoomDuplicator = class
  private
    procedure GetRanges(ALevel: TKSLevel; out AMaxY: integer; out AMinY: integer);
  public
 		Source: TKSLevel;
-                Target: TKSLevel;
+		Target: TKSLevel;
 		Selection: TList;
 		SelectionOnly: boolean;
 		{ Optional, not owned. Set it to take the tilesets, gradients, music and ambiance of the copied
@@ -158,7 +158,7 @@ constructor TRoomDuplicator.Create(iLevel: TKSLevel; iSelection: TList; iSelecti
 begin
 	inherited Create();
 	Source := iLevel;
-        Target := iLevel;
+	Target := iLevel;
 	Selection := iSelection;
 	SelectionOnly := iSelectionOnly;
 end;
@@ -168,7 +168,7 @@ constructor TRoomDuplicator.Create(iSourceLevel: TKSLevel;
 begin
 	inherited Create();
 	Source := iSourceLevel;
-        Target := iTargetLevel;
+	Target := iTargetLevel;
 	Selection := iSelection;
 	SelectionOnly := iSelectionOnly;
 end;
@@ -285,7 +285,7 @@ procedure TRoomDuplicator.GetRanges(ALevel: TKSLevel; out AMaxY: integer; out AM
 var
         i: integer;
 begin
-        AMaxY := ALevel.Room[0].YPos;
+	AMaxY := ALevel.Room[0].YPos;
 	AMinY := AMaxY;
 	for i := 0 to ALevel.NumRooms - 1 do
 	begin
@@ -298,9 +298,9 @@ procedure TRoomDuplicator.Guess(var oOffsetX, oOffsetY: integer);
 var
 	i: integer;
 	tgMaxY, tgMinY: integer;
-        scMaxY, scMinY: integer;
-        mapOffsetY: integer;
-        tgMapHeight: integer;
+	scMaxY, scMinY: integer;
+	mapOffsetY: integer;
+	tgMapHeight: integer;
 begin
 	if (Target.NumRooms <= 0) then
 	begin
@@ -309,7 +309,7 @@ begin
 		Exit;
 	end;
 
-        GetRanges(Source,scMaxY,scMinY);
+	GetRanges(Source,scMaxY,scMinY);
         (*
         scMaxY := Source.Room[0].YPos;
 	scMinY := scMaxY;
@@ -320,7 +320,7 @@ begin
 	end;
         *)
 
-        if Target <> Source then
+	if Target <> Source then
         begin
           GetRanges(Target,tgMaxY,tgMinY);
           (*
@@ -335,18 +335,18 @@ begin
         end
         else
         begin
-                tgMaxY:=scMaxY;
-                tgMinY:=scMinY;
+		tgMaxY:=scMaxY;
+		tgMinY:=scMinY;
         end;
 
 
 
-        mapOffsetY := tgMinY-scMinY;
+	mapOffsetY := tgMinY-scMinY;
 
-        tgMapHeight := tgMaxY-tgMinY;
+	tgMapHeight := tgMaxY-tgMinY;
 
-        oOffsetX := 0;
-        oOffsetY := mapOffsetY+tgMapHeight+1;
+	oOffsetX := 0;
+	oOffsetY := mapOffsetY+tgMapHeight+1;
 end;
 
 

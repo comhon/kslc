@@ -7,9 +7,9 @@ interface
 
 uses
 	{$IFDEF KS_WINDOWS}Windows,{$ENDIF}
-        Classes,
+	Classes,
 		SyncObjs,
-        uMultiEvent;
+	uMultiEvent;
 
 
 
