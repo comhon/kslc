@@ -288,30 +288,30 @@ type
 
 function GetMetrics(Metric: TWindowMetrics): integer;
 begin
-     {$IFDEF KS_WINDOWS}
-     case Metric of
-          smXEdge:
-                  result:=GetSystemMetrics(SM_CXEDGE);
-          smYEdge:
-                  result:=GetSystemMetrics(SM_CYEDGE);
-          smYCaption:
-                  result:=GetSystemMetrics(SM_CYCAPTION);
-          smYMenu:
-                  result:=GetSystemMetrics(SM_CYMENU);
-          smYMaximized:
-                  result:=GetSystemMetrics(SM_CYMAXIMIZED);
-     end;
-     {$ENDIF}
-     {$IFDEF KS_UNIX}
-     case Metric of
-          smXEdge, smYEdge:
-                  result:=1;
-          smYCaption, smYMenu:
-                  result:=15;
-          smYMaximized:
-                  result:=480;
-          end;
-     {$ENDIF}
+	{$IFDEF KS_WINDOWS}
+	case Metric of
+		smXEdge:
+			result:=GetSystemMetrics(SM_CXEDGE);
+		smYEdge:
+			result:=GetSystemMetrics(SM_CYEDGE);
+		smYCaption:
+			result:=GetSystemMetrics(SM_CYCAPTION);
+		smYMenu:
+			result:=GetSystemMetrics(SM_CYMENU);
+		smYMaximized:
+			result:=GetSystemMetrics(SM_CYMAXIMIZED);
+	end;
+	{$ENDIF}
+	{$IFDEF KS_UNIX}
+	case Metric of
+		smXEdge, smYEdge:
+			result:=1;
+		smYCaption, smYMenu:
+			result:=15;
+		smYMaximized:
+			result:=480;
+	end;
+{$ENDIF}
 end;
 
 
@@ -408,8 +408,8 @@ end;
 //Replaced initialization section with procedure
 procedure InitializeSettings;
 begin
-     gSettings := TSettings.Create();
-     gSettings.Load(); //* This functions could ShowMessage function that requires Application object to be initialized
+	gSettings := TSettings.Create();
+	gSettings.Load(); //* This functions could ShowMessage function that requires Application object to be initialized
 end;
 
 //Replaced finalization section with procedure

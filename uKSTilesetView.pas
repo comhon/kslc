@@ -125,7 +125,7 @@ implementation
 
 procedure Register();
 begin
-  RegisterComponents('KSLC', [TKSTilesetView]);
+	RegisterComponents('KSLC', [TKSTilesetView]);
 end;
 
 

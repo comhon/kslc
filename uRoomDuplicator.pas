@@ -321,8 +321,8 @@ begin
         *)
 
 	if Target <> Source then
-        begin
-          GetRanges(Target,tgMaxY,tgMinY);
+	begin
+		GetRanges(Target,tgMaxY,tgMinY);
           (*
           tgMaxY := Target.Room[0].YPos;
 	  tgMinY := tgMaxY;
@@ -332,12 +332,12 @@ begin
 		  if (Target.Room[i].YPos > tgMaxY) then tgMaxY := Target.Room[i].YPos;
 	  end;
           *)
-        end
-        else
-        begin
+	end
+	else
+	begin
 		tgMaxY:=scMaxY;
 		tgMinY:=scMinY;
-        end;
+	end;
 
 
 
