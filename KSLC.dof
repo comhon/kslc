@@ -42,12 +42,12 @@ ImageBase=4194304
 ExeDescription=
 [Directories]
 OutputDir=.
-UnitOutputDir=..\..\deletable\KSLC
+UnitOutputDir=
 PackageDLLOutputDir=
 PackageDCPOutputDir=
-SearchPath=$(DELPHI)\Lib\Debug
-Packages=vcl;rtl;vclx;VclSmp;inetvclie;Mates
-Conditionals=
+SearchPath=thirdparty\jcl;thirdparty\png;thirdparty\zlib
+Packages=vcl;rtl
+Conditionals=KS_JCL
 DebugSourceDirs=
 UsePackages=0
 [Parameters]
@@ -58,11 +58,11 @@ UseLauncher=0
 DebugCWD=
 [Version Info]
 IncludeVerInfo=1
-AutoIncBuild=1
+AutoIncBuild=0
 MajorVer=0
 MinorVer=3
-Release=15
-Build=46
+Release=18
+Build=0
 Debug=0
 PreRelease=0
 Special=0
@@ -73,7 +73,7 @@ CodePage=1252
 [Version Info Keys]
 CompanyName=_MadMaXoft(o)
 FileDescription=Knytt Stories Level Composer
-FileVersion=0.3.15.46
+FileVersion=0.3.18.0
 InternalName=KSLC.exe
 LegalCopyright=Made since 2007 by _MadMaXoft(o)
 LegalTrademarks=
@@ -85,4 +85,4 @@ Count=1
 Item0=WinTypes=Windows;WinProcs=Windows;DbiTypes=BDE;DbiProcs=BDE;DbiErrs=BDE;
 [HistoryLists\hlUnitOutputDirectory]
 Count=1
-Item0=..\..\deletable\KSLC
+Item0=

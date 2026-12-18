@@ -1,6 +1,6 @@
 unit uKSAssetImport;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 {
   Asset import for level merging.
@@ -30,6 +30,7 @@ interface
 uses
 	Classes,
 	SysUtils,
+	uKSFiles,
 	uKSRepresentations;
 
 
@@ -125,10 +126,10 @@ end;
 function KSAssetRelPath(iKind: TKSAssetKind; iNumber: integer): string;
 begin
 	case iKind of
-		akTileset:  Result := ConcatPaths(['Tilesets', 'Tileset' + IntToStr(iNumber) + '.png']);
-		akGradient: Result := ConcatPaths(['Gradients', 'Gradient' + IntToStr(iNumber) + '.png']);
-		akMusic:    Result := ConcatPaths(['Music', 'Song' + IntToStr(iNumber) + '.ogg']);
-		akAmbiance: Result := ConcatPaths(['Ambiance', 'Ambi' + IntToStr(iNumber) + '.ogg']);
+		akTileset:  Result := KSConcatPaths(['Tilesets', 'Tileset' + IntToStr(iNumber) + '.png']);
+		akGradient: Result := KSConcatPaths(['Gradients', 'Gradient' + IntToStr(iNumber) + '.png']);
+		akMusic:    Result := KSConcatPaths(['Music', 'Song' + IntToStr(iNumber) + '.ogg']);
+		akAmbiance: Result := KSConcatPaths(['Ambiance', 'Ambi' + IntToStr(iNumber) + '.ogg']);
 	else
 		Result := '';
 	end;
@@ -140,7 +141,7 @@ end;
 
 function KSLevelAssetFile(iLevel: TKSLevel; iKind: TKSAssetKind; iNumber: integer): string;
 begin
-	Result := ConcatPaths([iLevel.LevelDir, KSAssetRelPath(iKind, iNumber)]);
+	Result := KSConcatPaths([iLevel.LevelDir, KSAssetRelPath(iKind, iNumber)]);
 end;
 
 
@@ -149,7 +150,7 @@ end;
 
 function KSStockAssetFile(const iKSDir: string; iKind: TKSAssetKind; iNumber: integer): string;
 begin
-	Result := ConcatPaths([iKSDir, 'Data', KSAssetRelPath(iKind, iNumber)]);
+	Result := KSConcatPaths([iKSDir, 'Data', KSAssetRelPath(iKind, iNumber)]);
 end;
 
 
@@ -308,7 +309,7 @@ begin
 					if ((r.Data.Obj[l].Obj[y, x] <> 0) and not(bankSeen[r.Data.Obj[l].Bank[y, x]])) then
 					begin
 						bankSeen[r.Data.Obj[l].Bank[y, x]] := true;
-						if not(DirectoryExists(ConcatPaths([fKSDir, 'Data', 'Objects', 'Bank' + IntToStr(r.Data.Obj[l].Bank[y, x])]))) then
+						if not(DirectoryExists(KSConcatPaths([fKSDir, 'Data', 'Objects', 'Bank' + IntToStr(r.Data.Obj[l].Bank[y, x])]))) then
 						begin
 							Note('WARNING: objects of bank ' + IntToStr(r.Data.Obj[l].Bank[y, x]) +
 								' are used, but this bank is not in the Knytt Stories data folder; custom objects are not imported.');

@@ -1,7 +1,7 @@
 
 unit uKSMapView;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 

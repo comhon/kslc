@@ -1,7 +1,7 @@
 
 unit uKSRepresentations;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 // room: 600 x 240 = (25 x 10) x (24 x 24)
 // tiles: 24 x 24
@@ -331,7 +331,8 @@ var
 implementation
 
 uses
-	gzio;
+	uKSGz,
+	uKSFiles;
 
 
 
@@ -384,20 +385,26 @@ end;
 
 
 
-procedure ReadHeader(gzf: gzFile; var XPos, YPos: integer); overload;
+procedure ReadHeader(gzf: gzFile; var XPos, YPos: integer);
 var
 	a: char;
+	c: integer;
 	poz: integer;
 	cval: integer;
 	cvalneg: boolean;
-	dummy: array[0..3] of char;
+	dummy: array[0..3] of AnsiChar;
 begin
 	poz := 0;
 	cval := 0;
 	cvalneg := false;
 	while (true) do
 	begin
-		a := chr(gzGetc(gzf));
+		c := gzGetc(gzf);
+		if (c < 0) then
+		begin
+			raise Exception.Create('Invalid header, the data end inside a room header');
+		end;
+		a := chr(c);
 		case a of
 			'x':
 			begin
@@ -440,76 +447,17 @@ begin
 		poz := poz + 1;
 	end;		// while (true)
 
-	gzRead(gzf, @dummy, 4);
-	// TODO: check whether dummy == CONST_HEADER_UNKNOWNCHUNK
-end;
-
-
-
-
-
-(*
-// ZLibEx doesn't work, it complains about "data error"
-procedure ReadHeader(gzs: TZDecompressionStream; var XPos, YPos: integer); overload;
-var
-	a: char;
-	poz: integer;
-	cval: integer;
-	cvalneg: boolean;
-	dummy: array[0..3] of char;
-begin
-	poz := 0;
-	cval := 0;
-	cvalneg := false;
-	while (true) do
+	if (gzRead(gzf, dummy, 4) <> 4) then
 	begin
-		gzs.Read(a, 1);
-		case a of
-			'x':
-			begin
-				if (poz <> 0) then
-				begin
-					raise Exception.Create('Invalid header, x coord at an unexpected place ("' + IntToStr(poz) + '")');
-				end;
-			end;		// 'x'
-
-			'y':
-			begin
-				if (cvalneg) then
-					XPos := -cval
-				else
-					XPos := cval;
-				cval := 0;
-				cvalneg := false;
-			end;		// 'y'
-
-			'0'..'9':
-			begin
-				cval := cval * 10 + ord(a) - ord('0');
-			end;
-
-			'-':
-			begin
-				cvalneg := true;
-				cval := 0;
-			end;
-
-			#0:
-			begin
-				if (cvalneg) then
-					YPos := -cval
-				else
-					YPos := cval;
-				break;
-			end;		// #0
-		end;		// case ReadChar()
-		poz := poz + 1;
-	end;		// while (true)
-
-	gzs.Read(dummy, 4);
+		raise Exception.Create('Invalid header, the data end inside a room header');
+	end;
 	// TODO: check whether dummy == CONST_HEADER_UNKNOWNCHUNK
 end;
-*)
+
+
+
+
+
 
 
 
@@ -562,10 +510,10 @@ begin
 	Img := nil;
 	IsLoaded := false;
 
-	fnam := ConcatPaths([iLevelDir,'Tilesets','Tileset' + IntToStr(Number) + '.png']);
+	fnam := KSConcatPaths([iLevelDir,'Tilesets','Tileset' + IntToStr(Number) + '.png']);
 	if not(FileExists(fnam)) then
 	begin
-		fnam := ConcatPaths([gKSDir,'Data','Tilesets','Tileset' + IntToStr(Number) + '.png']);
+		fnam := KSConcatPaths([gKSDir,'Data','Tilesets','Tileset' + IntToStr(Number) + '.png']);
 	end;
 	if Assigned(Log) then Log.Log(LOG_INFO, 'Loading tileset #' + IntToStr(Number) + ' from file "' + fnam + '"');
 	Img := TKSImage.Create();
@@ -922,45 +870,36 @@ var
 	gzf: gzFile;
 	rr: TKSRoomRec;
 	xpos, ypos: integer;
-	// fs: TFileStream;
-	// gzs: TZDecompressionStream;
+	msg: string;
 begin
 	if Assigned(Log) then Log.Log(LOG_INFO, 'TKSLevel.LoadTiles()...');
-	gzf := gzOpen(PChar(FileName), 'r');
+	gzf := gzOpen(FileName, 'r');
 	if (gzf = nil) then
 	begin
 		if Assigned(Log) then Log.Log(LOG_ERROR, 'Cannot open level tile file "' + FileName + '"!');
 		raise Exception.Create('Cannot open level tile file "' + FileName + '"!');
 	end;
 	try
-		while (not gzeof(gzf)) do
+		while (gzEof(gzf) = 0) do
 		begin
 			ReadHeader(gzf, xpos, ypos);
-			if (gzRead(gzf, @rr, sizeof(rr)) <> sizeof(rr)) then break;
+			if (gzRead(gzf, rr, sizeof(rr)) <> sizeof(rr)) then
+			begin
+				msg := gzErrorMessage(gzf);
+				if (msg = '') then msg := 'the data end inside the room x' + IntToStr(xpos) + 'y' + IntToStr(ypos);
+				raise Exception.Create('Damaged level tile file "' + FileName + '": ' + msg);
+			end;
 			AddRoom(xpos, ypos, @rr);
+		end;
+		// a file that cannot be unpacked at all looks like an empty one to the loop above
+		msg := gzErrorMessage(gzf);
+		if (msg <> '') then
+		begin
+			raise Exception.Create('Damaged level tile file "' + FileName + '": ' + msg);
 		end;
 	finally
 		gzClose(gzf);
 	end;
-
-	(*
-	// ZLibEx doesn't work, it complains about "data error"
-	fs := TFileStream.Create(FileName, fmOpenRead);
-	try
-		gzs := TZDecompressionStream.Create(fs);
-		try
-			repeat
-				ReadHeader(gzs, xpos, ypos);
-				if (gzs.Read(rr, sizeof(rr)) <> sizeof(rr)) then break;
-				AddRoom(xpos, ypos, @rr);
-			until false;
-		finally
-			gzs.Free();
-		end;
-	finally
-		fs.Free();
-	end;
-	*)
 end;
 
 
@@ -1162,10 +1101,10 @@ procedure TKSLevel.LoadBackground(iNumber: integer);
 var
 	fnam: string;
 begin
-	fnam := ConcatPaths([LevelDir,'Gradients','Gradient' + IntToStr(iNumber) + '.png']);
+	fnam := KSConcatPaths([LevelDir,'Gradients','Gradient' + IntToStr(iNumber) + '.png']);
 	if not(FileExists(fnam)) then
 	begin
-		fnam := ConcatPaths([gKSDir,'Data','Gradients','Gradient' + IntToStr(iNumber) + '.png']);
+		fnam := KSConcatPaths([gKSDir,'Data','Gradients','Gradient' + IntToStr(iNumber) + '.png']);
 	end;
 	if Assigned(Log) then Log.Log(LOG_INFO, 'Loading background #' + IntToStr(iNumber) + ' from file "' + fnam + '"');
 	try
@@ -1308,44 +1247,43 @@ begin
 	end;
 end;
 
-//Lazarus gzip library does not contain wrappers to write string values directly, added one
-procedure gzWriteString(igzf: gzFile; istr: string);
-var
-        i: integer;
-begin
-        for i := 1 to length(istr) do
-        begin
-                gzputc(igzf,istr[i]);
-        end;
-end;
-
-
-
-
 procedure TKSLevel.SaveTiles();
+const
+	// the 4 bytes that follow the room position, $be $0b $00 $00 (see CONST_HEADER_UNKNOWNCHUNK)
+	HeaderChunk: array[0..3] of Byte = ($BE, $0B, $00, $00);
 var
 	gzf: gzFile;
 	i: integer;
+	hdr: AnsiString;
+	failed: boolean;
 begin
 	if Assigned(Log) then Log.Log(LOG_INFO, 'TKSLevel.SaveTiles()...');
-	gzf := gzOpen(PChar(FileName), 'w');
+	gzf := gzOpen(FileName, 'w');
 	if (gzf = nil) then
 	begin
 		if Assigned(Log) then Log.Log(LOG_ERROR, 'Cannot open level tile file "' + FileName + '"!');
 		raise Exception.Create('Cannot open level tile file "' + FileName + '"!');
 	end;
+	failed := false;
 	try
 		for i := 0 to NumRooms - 1 do
 		begin
 			// write the header:
-			gzWriteString(gzf, 'x' + IntToStr(Room[i].XPos) + 'y' + IntToStr(Room[i].YPos) + #0);
-			gzWriteString(gzf, CONST_HEADER_UNKNOWNCHUNK);
+			hdr := AnsiString('x' + IntToStr(Room[i].XPos) + 'y' + IntToStr(Room[i].YPos)) + #0;
+			if (gzWriteString(gzf, hdr) <> Length(hdr)) then failed := true;
+			if (gzWrite(gzf, HeaderChunk, sizeof(HeaderChunk)) <> sizeof(HeaderChunk)) then failed := true;
 
 			// write the room data:
-			gzWrite(gzf, @(Room[i].Data), sizeof(Room[i].Data));
+			if (gzWrite(gzf, Room[i].Data, sizeof(Room[i].Data)) <> sizeof(Room[i].Data)) then failed := true;
 		end;
 	finally
-		gzClose(gzf);
+		// the file is complete only when gzClose says so
+		if (gzClose(gzf) <> 0) then failed := true;
+	end;
+	if (failed) then
+	begin
+		if Assigned(Log) then Log.Log(LOG_ERROR, 'Cannot write level tile file "' + FileName + '"!');
+		raise Exception.Create('Cannot write level tile file "' + FileName + '"!');
 	end;
 end;
 
@@ -1572,7 +1510,7 @@ begin
 		Exit;
 	end;
 
-	fnam := gKSDir + ConcatPaths(['Data','Objects','Bank' + IntToStr(Bank),'Object' + IntToStr(ID) + '.png']);
+	fnam := gKSDir + KSConcatPaths(['Data','Objects','Bank' + IntToStr(Bank),'Object' + IntToStr(ID) + '.png']);
 	if not(FileExists(fnam)) then
 	begin
 		Exit;

@@ -1,6 +1,6 @@
 unit uKSTilesetView;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -308,7 +308,7 @@ begin
 
 	if ((fBuffer.Width <> imgTileset.Width) or (fBuffer.Height <> imgTileset.Height)) then
 	begin
-		fBuffer.SetSize(imgTileset.Width, imgTileset.Height);
+		KSBitmapSetSize(fBuffer, imgTileset.Width, imgTileset.Height);
 	end;
 	imgTileset.Draw(fBuffer.Canvas, 0, 0);		// opaque, the back colour does not matter
 

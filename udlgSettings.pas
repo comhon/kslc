@@ -1,6 +1,6 @@
 unit udlgSettings;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -58,7 +58,11 @@ uses
 
 
 
+{$IFDEF KS_LCL}
 {$R *.lfm}
+{$ELSE}
+{$R *.dfm}
+{$ENDIF}
 
 
 

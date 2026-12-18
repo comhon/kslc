@@ -68,6 +68,8 @@ check(len(new) == 6, 'exactly 6 new files in the target (got %d): %s' % (len(new
 check('copied 6' in lines, 'importer reports 6 files copied')
 # 5. World.ini of the merged level holds the copied room params of the source
 check(os.path.exists(tgt + '/World.ini'), 'World.ini written')
+for kind in ('cut', 'flipped', 'garbage'):
+    check(any(l.startswith('damaged %s raised' % kind) for l in lines), 'a damaged Map.bin (%s) is refused with an error' % kind)
 sav = open(tgt + '/DefaultSavegame.ini').read()
 check('X Map=1000' in sav and 'Y Map=1000' in sav, 'DefaultSavegame.ini keeps the start position')
 

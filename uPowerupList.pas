@@ -1,7 +1,7 @@
 
 unit uPowerupList;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 

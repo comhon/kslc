@@ -1,0 +1,67 @@
+package KSLCComponents;
+
+// Design-time package of the KSLC components (TKSMapView, TKSRoomView, TKSTilesetView,
+// TKSObjectChooser) for Delphi. The forms of KSLC use them, so install this package before opening
+// the forms in the IDE. For the Lazarus package see KSLCComponents.lpk.
+
+{$I ksdefs.inc}
+
+{$R *.res}
+{$R 'KSLCComponents.dcr'}
+{$ALIGN 8}
+{$ASSERTIONS ON}
+{$BOOLEVAL OFF}
+{$DEBUGINFO ON}
+{$EXTENDEDSYNTAX ON}
+{$IMPORTEDDATA ON}
+{$IOCHECKS ON}
+{$LOCALSYMBOLS ON}
+{$LONGSTRINGS ON}
+{$OPENSTRINGS ON}
+{$OPTIMIZATION ON}
+{$OVERFLOWCHECKS OFF}
+{$RANGECHECKS OFF}
+{$REFERENCEINFO ON}
+{$SAFEDIVIDE OFF}
+{$STACKFRAMES OFF}
+{$TYPEDADDRESS OFF}
+{$VARSTRINGCHECKS ON}
+{$WRITEABLECONST OFF}
+{$MINENUMSIZE 1}
+{$IMAGEBASE $400000}
+{$DESCRIPTION 'KSLC components'}
+{$IMPLICITBUILD OFF}
+
+requires
+  rtl,
+  vcl;
+
+contains
+{$IFNDEF KS_UNICODE}
+  // Delphi 6 .. 2007: the PNG reader of the original KSLC (the VCL of Delphi 2009 and newer has its own)
+  pngimage in 'thirdparty\png\pngimage.pas',
+  pngextra in 'thirdparty\png\pngextra.pas',
+  pnglang in 'thirdparty\png\pnglang.pas',
+  zlibpas in 'thirdparty\png\zlibpas.pas',
+{$ENDIF}
+{$IFDEF KS_GZ_DLL}
+  ZLib1Dll in 'thirdparty\zlib\ZLib1Dll.pas',
+{$ENDIF}
+  uKSRoomView in 'uKSRoomView.pas',
+  uKSRepresentations in 'uKSRepresentations.pas',
+  uKSLog in 'uKSLog.pas',
+  uKSObjects in 'uKSObjects.pas',
+  uKSObjPass in 'uKSObjPass.pas',
+  uMultiEvent in 'uMultiEvent.pas',
+  uVectors in 'uVectors.pas',
+  uKSMapView in 'uKSMapView.pas',
+  uKSTilesetView in 'uKSTilesetView.pas',
+  uKSObjectChooser in 'uKSObjectChooser.pas',
+  uKSGraphic in 'uksgraphic.pas',
+  uKSPixMap in 'uKSPixMap.pas',
+  uKSImageIO in 'uKSImageIO.pas',
+  uKSFlate in 'uKSFlate.pas',
+  uKSGz in 'uKSGz.pas',
+  uKSFiles in 'uKSFiles.pas';
+
+end.

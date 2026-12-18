@@ -1,6 +1,6 @@
 unit udlgDuplicateRooms;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -116,7 +116,11 @@ implementation
 
 
 
+{$IFDEF KS_LCL}
 {$R *.lfm}
+{$ELSE}
+{$R *.dfm}
+{$ENDIF}
 
 
 

@@ -1,6 +1,6 @@
 unit uKSObjectChooser;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
@@ -89,6 +89,7 @@ procedure Register();
 implementation
 
 uses
+	uKSFiles,
 	uKSRepresentations;
 
 
@@ -219,7 +220,7 @@ end;
 
 procedure TKSObjectChooser.ReloadBankImage();
 begin
-	ReloadImage(BankImage, ConcatPaths([gKSDir,'Data','Objects','Bank' + IntToStr(fBank),'Bank.png']));
+	ReloadImage(BankImage, KSConcatPaths([gKSDir,'Data','Objects','Bank' + IntToStr(fBank),'Bank.png']));
 	fShouldReloadBankImage := false;
 end;
 
@@ -229,7 +230,7 @@ end;
 
 procedure TKSObjectChooser.ReloadObjImage();
 begin
-	ReloadImage(ObjImage, ConcatPaths([gKSDir,'Data','Objects','Bank' + IntToStr(fBank),'Object'+ IntToStr(fObj) + '.png']));
+	ReloadImage(ObjImage, KSConcatPaths([gKSDir,'Data','Objects','Bank' + IntToStr(fBank),'Object'+ IntToStr(fObj) + '.png']));
 	fShouldReloadObjImage := false;
 end;
 

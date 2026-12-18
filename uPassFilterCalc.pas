@@ -1,7 +1,7 @@
 
 unit uPassFilterCalc;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 

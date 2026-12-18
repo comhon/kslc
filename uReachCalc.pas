@@ -1,7 +1,7 @@
 
 unit uReachCalc;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
