@@ -5,7 +5,7 @@ unit uSettings;
 interface
 
 uses
-        Classes;
+	Classes;
 
 
 
@@ -415,10 +415,10 @@ end;
 //Replaced finalization section with procedure
 procedure FinalizeSettings;
 begin
-     gSettings.Save();
-     gSettings.Free();
+	gSettings.Save();
+	gSettings.Free();
 end;
 
-
+	
 end.
  
