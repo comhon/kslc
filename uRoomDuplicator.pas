@@ -8,6 +8,7 @@ interface
 uses
 	Classes,
 	uKSRepresentations,
+	uKSAssetImport,
 	uKSObjects;
 
 
@@ -40,6 +41,9 @@ type
                 Target: TKSLevel;
 		Selection: TList;
 		SelectionOnly: boolean;
+		{ Optional, not owned. Set it to take the tilesets, gradients, music and ambiance of the copied
+		  rooms along when Source and Target are different levels. The files are copied by its Commit(). }
+		AssetImporter: TKSAssetImporter;
 
 		constructor Create(iLevel: TKSLevel; iSelection: TList; iSelectionOnly: boolean); overload;
 		constructor Create(iSourceLevel: TKSLevel; iTargetLevel: TKSLevel; iSelection: TList; iSelectionOnly: boolean); overload;
@@ -177,28 +181,54 @@ procedure TRoomDuplicator.Duplicate(iOffsetX, iOffsetY: integer; iSettings: TRoo
 var
 	i: integer;
 	rs,rt: TKSRoom;
+	rooms: TList;
 begin
-	if (SelectionOnly) then
-	begin
-		for i := 0 to Selection.Count - 1 do
+	rooms := TList.Create();
+	try
+		// the rooms that are going to be copied:
+		if (SelectionOnly) then
 		begin
-			rs := TKSRoom(Selection[i]);
+			for i := 0 to Selection.Count - 1 do
+			begin
+				rooms.Add(Selection[i]);
+			end;
+		end
+		else
+		begin
+			for i := 0 to Source.NumRooms - 1 do
+			begin
+				rooms.Add(Source.Room[i]);
+			end;
+		end;
+
+		// Two rooms on the same coordinates would corrupt the level; the dialog only warns about it,
+		// so refuse here, before anything has been changed:
+		if not(Check(iOffsetX, iOffsetY)) then
+		begin
+			raise Exception.Create('Some of the copied rooms would land on rooms that already exist in the target level.');
+		end;
+
+		// Work out which tilesets, gradients, music... have to come along. This can raise (no free number),
+		// and it changes nothing on disk or in the target level:
+		if (Assigned(AssetImporter) and (Source <> Target)) then
+		begin
+			AssetImporter.Plan(rooms);
+		end;
+
+		for i := 0 to rooms.Count - 1 do
+		begin
+			rs := TKSRoom(rooms[i]);
 			rt := Target.AddRoom(rs.XPos + iOffsetX, rs.YPos + iOffsetY, @rs.Data);
+			if (Assigned(AssetImporter) and (Source <> Target)) then
+			begin
+				AssetImporter.RemapRoomData(rt.Data);
+			end;
 			rt.CopyEventParamsFrom(rs);
 			rt.UpdateFromData();
 			ApplySettings(rt, rs, iSettings);
 		end;		// for i
-	end
-	else
-	begin
-		for i := 0 to Source.NumRooms - 1 do
-		begin
-			rs := Source.Room[i];
-			rt := Target.AddRoom(rs.XPos + iOffsetX, rs.YPos + iOffsetY, @rs.Data);
-			rt.CopyEventParamsFrom(rs);
-			rt.UpdateFromData();
-			ApplySettings(rt, rs, iSettings);
-		end;		// for i
+	finally
+		rooms.Free();
 	end;
 	Target.Changed();
 end;
