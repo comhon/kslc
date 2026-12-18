@@ -50,7 +50,8 @@ uses
   JclDebug in '..\..\Lib\D6\JCL\source\jclDebug.pas',
   JclHookExcept in '..\..\Lib\D6\JCL\source\JclHookExcept.pas',
   {$ENDIF}
-  uKSRender;
+  uKSPixMap in 'uKSPixMap.pas',
+  uKSImageIO in 'uKSImageIO.pas';
 
 
 

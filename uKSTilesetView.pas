@@ -10,6 +10,8 @@ uses
 	Classes,
 	Controls,
 	Graphics,
+	uKSPixMap,
+	uKSImageIO,
 	uKSGraphic,
 	uKSRepresentations,
 	uVectors;
@@ -32,8 +34,10 @@ type
 		fOnMouseLeave: TNotifyEvent;
 		fOnMouseEnter: TNotifyEvent;
 
-		bmpBackground: TBitmap;
-		imgTileset: TKSImage;
+		fBgPix: TKSPixMap;		// the checkerboard behind the tileset
+		bmpBackground: TBitmap;		// the same as a bitmap (design time only)
+		imgTileset: TKSImage;		// checkerboard + tileset, opaque
+		fBuffer: TBitmap;		// double buffer, kept between paints
 
 		procedure fSetTileset(iTileset: TKSTileset);
 		procedure fSetBgColor1(iVal: TColor);
@@ -149,10 +153,9 @@ begin
 	imgTileset:=TKSImage.Create(Width,Height);
 
 	// background buffer:
+	fBgPix := TKSPixMap.Create(Width, Height);
 	bmpBackground := TBitmap.Create();
-	bmpBackground.PixelFormat := pf32Bit;
-	bmpBackground.Width := Width;
-	bmpBackground.Height := Height;
+	fBuffer := TBitmap.Create();
 
 	fBgColor1 := $1A4653;
 	BgColor2 := $174A59;
@@ -164,6 +167,9 @@ end;
 
 destructor TKSTilesetView.Destroy();
 begin
+	fBuffer.Free();
+	bmpBackground.Free();
+	fBgPix.Free();
 	imgTileset.Free();
 	inherited Destroy();
 end;
@@ -203,9 +209,9 @@ procedure TKSTilesetView.RedrawTileset();
 begin
 	if (Assigned(fTileset) and Assigned(fTileset.Img)) then
 	begin
-		imgTileset.Clear;
-		imgTileset.AddLayer(bmpBackground,0,0);
- 		imgTileset.AddLayer(fTileset.Img,0,0);
+		imgTileset.Pix.CopyFrom(fBgPix, 0, 0, fBgPix.Width, fBgPix.Height, 0, 0);
+		imgTileset.Changed();
+		imgTileset.AddLayer(fTileset.Img, 0, 0);
 	end;
 	fShouldRedrawTileset := false;
 end;
@@ -244,37 +250,29 @@ end;
 
 procedure TKSTilesetView.UpdateBackground();
 var
-	scan: PIntegerArray;
-	c1, c2, tmp: integer;
+	p1, p2: TKSPixel;
+	row: PKSPixelArray;
 	x, y: integer;
 begin
-	c1 := ColorToRgb(fBgColor1);
-	c2 := ColorToRgb(fBgColor2);
-	for y := 0 to Height - 1 do
+	p1 := KSColorToPixel(fBgColor1);
+	p2 := KSColorToPixel(fBgColor2);
+	// 6 x 6 pixel checkerboard
+	for y := 0 to fBgPix.Height - 1 do
 	begin
-		scan := bmpBackground.ScanLine[y];
-		for x := 0 to (Width div 12) - 1 do
+		row := fBgPix.ScanLine[y];
+		for x := 0 to fBgPix.Width - 1 do
 		begin
-			scan[12 * x] := c1;
-			scan[12 * x + 1] := c1;
-			scan[12 * x + 2] := c1;
-			scan[12 * x + 3] := c1;
-			scan[12 * x + 4] := c1;
-			scan[12 * x + 5] := c1;
-			scan[12 * x + 6] := c2;
-			scan[12 * x + 7] := c2;
-			scan[12 * x + 8] := c2;
-			scan[12 * x + 9] := c2;
-			scan[12 * x + 10] := c2;
-			scan[12 * x + 11] := c2;
+			if (((x div 6) + (y div 6)) mod 2 = 0) then
+			begin
+				row[x] := p1;
+			end
+			else
+			begin
+				row[x] := p2;
+			end;
 		end;
-		if (y mod 6 = 5) then
-		begin
-			tmp := c1;
-			c1 := c2;
-			c2 := tmp;
-		end;
-	end;		// for y - ScanLine[]
+	end;		// for y
+	KSPixMapToBitmap(fBgPix, bmpBackground);
 
 	fShouldRedrawTileset := true;
 
@@ -287,7 +285,6 @@ end;
 
 procedure TKSTilesetView.Paint();
 var
-	bmp: TBitmap;
 	i: integer;
 begin
 	if (csDesigning in ComponentState) then
@@ -309,21 +306,18 @@ begin
 		RedrawTileset();
 	end;
 
-	bmp := TBitmap.Create();
-	try
-		bmp.Width := imgTileset.Width;
-		bmp.Height := imgTileset.Height;
-		imgTileset.Draw(bmp.Canvas,0,0);
-
-		for i := 0 to fNumVectors - 1 do
-		begin
-			fVector[i].Draw(bmp.Canvas);
-		end;
-
-		Canvas.Draw(0, 0, bmp);
-	finally
-		bmp.Free();
+	if ((fBuffer.Width <> imgTileset.Width) or (fBuffer.Height <> imgTileset.Height)) then
+	begin
+		fBuffer.SetSize(imgTileset.Width, imgTileset.Height);
 	end;
+	imgTileset.Draw(fBuffer.Canvas, 0, 0);		// opaque, the back colour does not matter
+
+	for i := 0 to fNumVectors - 1 do
+	begin
+		fVector[i].Draw(fBuffer.Canvas);
+	end;
+
+	Canvas.Draw(0, 0, fBuffer);
 end;
 
 
