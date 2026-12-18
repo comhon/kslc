@@ -193,6 +193,7 @@ type
 		StartRoomX, StartRoomY: integer;
 		StartX, StartY: integer;
 		StartPower: array[0..11] of boolean;
+		DefaultSavegameLoaded: boolean;		// False when the level had no DefaultSavegame.ini; then it is not invented on save
 
 		EventParams: TStringList;
 		WorldParams: TStringList;
@@ -207,6 +208,7 @@ type
 
 		IsModified: boolean;
 		ChangedListeners: TMultiEvent;
+		DestroyListeners: TMultiEvent;		// triggered at the start of Destroy(), so that views can let go of the level and its rooms
 
 		constructor Create(iLog: TKSLog);
 		destructor Destroy(); override;
@@ -803,6 +805,7 @@ begin
 	OtherParams := TStringList.Create();
 	ShiftList := TKSShiftList.Create();
 	ChangedListeners := TMultiEvent.Create();
+	DestroyListeners := TMultiEvent.Create();
 	IsModified := false;
 	if Assigned(Log) then Log.Log(LOG_INFO, 'TKSLevel.Create(): creating tileset holders');
 	for i := 0 to 255 do
@@ -820,8 +823,10 @@ destructor TKSLevel.Destroy();
 var
 	i: integer;
 begin
+	DestroyListeners.Trigger(Self);
 	Clear();
 	ChangedListeners.Free();
+	DestroyListeners.Free();
 	ShiftList.Free();
 	OtherParams.Free();
 	OtherParams := nil;
@@ -1208,6 +1213,7 @@ begin
 		dsg := TStringList.Create();
 		try
 			dsg.LoadFromFile(fnam);
+			DefaultSavegameLoaded := true;
 
 			// Parse the contents:
 			Section := 0;
@@ -1402,6 +1408,11 @@ var
 	dsg: TStringList;
 	i: integer;
 begin
+	// a level that never had one would get start position 0,0 and no powers written into a new file
+	if not(DefaultSavegameLoaded or FileExists(LevelDir + 'DefaultSavegame.ini')) then
+	begin
+		Exit;
+	end;
 	dsg := TStringList.Create();
 	try
 		dsg.Add('[Positions]');

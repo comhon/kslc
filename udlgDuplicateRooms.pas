@@ -17,6 +17,7 @@ uses
 	Buttons,
 	StdCtrls,
 	uKSRepresentations,
+	uKSAssetImport,
 	uRoomDuplicator,
 	uKSMapView, uKSRoomView, udlgRoomView;
 
@@ -50,6 +51,7 @@ type
     chbModRelOutShifts: TCheckBox;
     chbModAbsOutShifts: TCheckBox;
     chbModOutWarps: TCheckBox;
+    chbImportAssets: TCheckBox;
 
                 procedure chbUseSelectionChange(Sender: TObject);
                 procedure cbPreviewChange(Sender: TObject);
@@ -76,6 +78,13 @@ type
                 Target: TKSLevel;
 
 		OffsetX, OffsetY: integer;
+
+		{ Optional, set by the caller before ShowModal when Target is another level; not owned. When the
+		  user leaves "Import assets" checked, the copied rooms bring their tilesets, gradients, music and
+		  ambiance along (see uKSAssetImport); the caller then calls AssetImporter.Commit() when saving.
+		  After mrOK, AssetsImported tells whether that happened. }
+		AssetImporter: TKSAssetImporter;
+		AssetsImported: boolean;
 
 		constructor Create(AOwner: TComponent; iLevel: TKSLevel; iTarget: TKSLevel = nil); reintroduce;
 		destructor Destroy(); override;
@@ -150,8 +159,10 @@ begin
 	chbModContainedWarps.Checked     := Settings.ModifyContainedWarps;
 	chbModRelOutShifts.Checked       := Settings.ModifyRelativeOutgoingShifts;
 	chbModAbsOutShifts.Checked       := Settings.ModifyAbsoluteOutgoingShifts;
-	chbModOutWarps.Checked           := Settings.ModifyContainedWarps;
+	chbModOutWarps.Checked           := Settings.ModifyOutgoingWarps;
 
+	chbImportAssets.Visible := (Target <> nil);
+	chbImportAssets.Checked := true;
 end;
 
 
@@ -238,8 +249,6 @@ end;
 
 procedure TdlgDuplicateRooms.tlOKClick(Sender: TObject);
 begin
-	ModalResult := mrOK;
-
 	Settings.ModifyAbsoluteContainedShifts := chbModAbsContainedShifts.Checked;
 	Settings.ModifyAbsoluteOutgoingShifts  := chbModAbsOutShifts.Checked;
 	Settings.ModifyContainedWarps          := chbModContainedWarps.Checked;
@@ -247,7 +256,28 @@ begin
 	Settings.ModifyRelativeOutgoingShifts  := chbModRelOutShifts.Checked;
 	Settings.ModifyOutgoingWarps           := chbModOutWarps.Checked;
 
-	Duplicator.Duplicate(OffsetX, OffsetY, Settings);
+	AssetsImported := (Target <> nil) and Assigned(AssetImporter) and chbImportAssets.Checked;
+	if (AssetsImported) then
+	begin
+		Duplicator.AssetImporter := AssetImporter;
+	end
+	else
+	begin
+		Duplicator.AssetImporter := nil;
+	end;
+
+	try
+		Duplicator.Duplicate(OffsetX, OffsetY, Settings);
+	except
+		on e: Exception do
+		begin
+			// nothing has been changed, the dialog stays open so that the offset can be corrected
+			AssetsImported := false;
+			MessageDlg('The rooms were not copied', e.Message, mtError, [mbOK], 0);
+			Exit;
+		end;
+	end;
+	ModalResult := mrOK;
 end;
 
 
@@ -285,6 +315,7 @@ var
    r: TKSRoom;
 begin
         lCollisionWarning.Visible := not(Duplicator.Check(OffsetX, OffsetY));
+        tlOK.Enabled := not(lCollisionWarning.Visible);		// colliding rooms are refused
 
    if Target <> nil then
    begin

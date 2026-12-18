@@ -213,6 +213,19 @@ object dlgDuplicateRooms: TdlgDuplicateRooms
         OnClick = eOffsetChange
         TabOrder = 2
       end
+      object chbImportAssets: TCheckBox
+        Left = 6
+        Height = 19
+        Hint = 'Copy the tilesets, gradients, music and ambiance used by the copied rooms into the target level, renumbering them where the target already uses that number for something else.'
+        Top = 72
+        Width = 190
+        Caption = 'Import assets'
+        Checked = True
+        ParentShowHint = False
+        ShowHint = True
+        State = cbChecked
+        TabOrder = 4
+      end
       object cbPreview: TCheckBox
         Left = 6
         Height = 19
