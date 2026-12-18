@@ -1,0 +1,49 @@
+// ksdefs.inc - common compiler switches for all KSLC units that must build with
+// Delphi 7, Delphi 11 (VCL and FMX / Android) and Free Pascal / Lazarus.
+//
+// Include it as the FIRST thing after the unit name:   $I ksdefs.inc
+// (written as a normal include directive in the unit; not repeated here because
+// directives inside comments are easy to get wrong)
+//
+// Defines it may set:
+//   KS_FPC      - Free Pascal / Lazarus
+//   KS_INLINE   - compiler supports the inline directive (not Delphi 7)
+//   KS_UNICODE  - string = UnicodeString (Delphi 2009 and newer)
+//   KS_UNITSCOPES - unit names carry scopes (Delphi XE2+, e.g. Vcl.Graphics)
+//   KS_FMX      - FireMonkey build; the project must define it (project options)
+//   KS_VCL      - VCL build (default for Delphi when KS_FMX is not defined)
+//   KS_LCL      - LCL build (default for FPC when KS_FMX is not defined)
+//   KS_CHECKS   - (set by you) keep range and overflow checking on, for tests
+//
+// Rules for the "neutral" units (uKSPixMap and friends): no generics, no for-in,
+// no inline variable declarations, no NativeInt or PtrUInt, no pointer-to-integer
+// casts, no POINTERMATH. That keeps them compiling on Delphi 7 and on 64-bit Android.
+
+{$IFDEF FPC}
+  {$MODE DELPHI}
+  {$DEFINE KS_FPC}
+  {$DEFINE KS_INLINE}
+  {$IFNDEF KS_FMX}
+    {$DEFINE KS_LCL}
+  {$ENDIF}
+{$ELSE}
+  {$IFDEF CONDITIONALEXPRESSIONS}
+    {$IF CompilerVersion >= 17.0}
+      {$DEFINE KS_INLINE}
+    {$IFEND}
+    {$IF CompilerVersion >= 20.0}
+      {$DEFINE KS_UNICODE}
+    {$IFEND}
+    {$IF CompilerVersion >= 23.0}
+      {$DEFINE KS_UNITSCOPES}
+    {$IFEND}
+  {$ENDIF}
+  {$IFNDEF KS_FMX}
+    {$DEFINE KS_VCL}
+  {$ENDIF}
+{$ENDIF}
+
+{$IFNDEF KS_CHECKS}
+  {$R-}
+  {$Q-}
+{$ENDIF}
