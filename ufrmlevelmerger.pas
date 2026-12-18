@@ -7,7 +7,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
   ComCtrls, uKSRoomView, uKSMapView, uKSLog, udlgInstalledLevelList,
-  uKSRepresentations, udlgDuplicateRooms, IniFiles, fileutil;
+  uKSRepresentations, udlgDuplicateRooms, uKSAssetImport, IniFiles, fileutil;
 
 type
 
@@ -63,6 +63,7 @@ type
     fLevels: TKSLevels;
     fMapViews: TKSMapViews;
     fRoomViews: TKSRoomViews;
+    fImporter: TKSAssetImporter;   // assets of the merged rooms, copied when the target is saved
     procedure FinitProgress();
     procedure InitProgress(iMsg: string);
     function Join(): boolean;
@@ -149,17 +150,67 @@ end;
 
 procedure TForm1.btnSaveClick(Sender: TObject);
 var
-  aBackupFile: string;
+  aLevelDir: string;
   aMapFile: string;
+  aWorldFile: string;
+  aBackupMap: string;
+  aBackupWorld: string;
   i: integer;
+  aCopied: integer;
 begin
+  if not Assigned(fLevels[2]) then
+  begin
+    Exit;
+  end;
+  aLevelDir:=IncludeTrailingPathDelimiter(edLevel2Path.Text);
+  aMapFile:=aLevelDir + 'Map.bin';
+  aWorldFile:=aLevelDir + 'World.ini';
+
+  // free backup names: MapM<i>.bin / WorldM<i>.ini; the number has to grow, or this never ends
   i:=0;
-  aMapFile:=IncludeTrailingPathDelimiter(edLevel2Path.Text) + 'Map.bin';
   repeat
-    aBackupFile:=IncludeTrailingPathDelimiter(edLevel2Path.Text) + 'MapM'+IntToStr(i)+'.bin';
-  until not FileExists(aBackupFile);
-  CopyFile(aMapFile,aBackupFile);
-  fLevels[2].SaveToFile(aMapFile);
+    aBackupMap:=aLevelDir + 'MapM'+IntToStr(i)+'.bin';
+    aBackupWorld:=aLevelDir + 'WorldM'+IntToStr(i)+'.ini';
+    if not (FileExists(aBackupMap) or FileExists(aBackupWorld)) then
+    begin
+      Break;
+    end;
+    Inc(i);
+  until False;
+
+  try
+    if FileExists(aMapFile) then
+    begin
+      if not CopyFile(aMapFile,aBackupMap) then
+      begin
+        raise Exception.Create('Cannot back up ' + aMapFile);
+      end;
+    end;
+    if FileExists(aWorldFile) then
+    begin
+      if not CopyFile(aWorldFile,aBackupWorld) then
+      begin
+        raise Exception.Create('Cannot back up ' + aWorldFile);
+      end;
+    end;
+
+    // assets first: if copying them fails, Map.bin still is the old one and nothing refers to missing files
+    aCopied:=0;
+    if Assigned(fImporter) then
+    begin
+      aCopied:=fImporter.Commit();
+      gLog.Log(LOG_INFO, 'Assets copied into the target level: ' + IntToStr(aCopied));
+    end;
+
+    fLevels[2].SaveToFile(aMapFile);
+    gLog.Log(LOG_INFO, 'Level saved to "' + aMapFile + '", backup: "' + aBackupMap + '"');
+  except
+    on e: Exception do
+    begin
+      gLog.Log(LOG_ERROR, 'Saving failed: ' + e.Message);
+      ShowMessage('The level was NOT saved: ' + e.Message);
+    end;
+  end;
 end;
 
 
@@ -168,13 +219,38 @@ function TForm1.Join(): boolean;
 var
 	dlg: TdlgDuplicateRooms;
 	Sel: TList;
+	i: integer;
 begin
+	result:=false;
+	if not (Assigned(fLevels[1]) and Assigned(fLevels[2])) then
+	begin
+		ShowMessage('Both levels have to be opened first.');
+		Exit;
+	end;
+
+	// a fresh importer per merge; it only plans, the files are copied when the target is saved
+	FreeAndNil(fImporter);
+	fImporter := TKSAssetImporter.Create(fLevels[1], fLevels[2], fKSDir);
+
 	dlg := TdlgDuplicateRooms.Create(Application, fLevels[1], fLevels[2]);
 	try
+          dlg.AssetImporter := fImporter;
           Sel:=mvLevel1.Selection;
           dlg.MapView.GoToCoord(mvLevel1.XPos, mvLevel1.YPos);
           dlg.MapView.Selection.Assign(Sel);
           result:=dlg.ShowModal() = mrOK;
+          if result and dlg.AssetsImported then
+          begin
+            for i:=0 to fImporter.Report.Count-1 do
+            begin
+              gLog.Log(LOG_INFO, 'Assets: ' + fImporter.Report[i]);
+            end;
+          end
+          else
+          begin
+            // nothing to import: cancelled, or the user switched "Import assets" off
+            FreeAndNil(fImporter);
+          end;
 	finally
           dlg.Free();
 	end;
@@ -306,12 +382,14 @@ begin
     else
     begin
       Application.Terminate;
+      Exit;
     end;
   end;
 
   if edLevel2Path.Text = '' then
   begin
     Application.Terminate;
+    Exit;
   end;
 
   btnOpenLevel2.Click;
@@ -323,6 +401,14 @@ begin
   else
   begin
     Application.Terminate;
+    Exit;
+  end;
+
+  if SameFileName(ExcludeTrailingPathDelimiter(edLevel1Path.Text), ExcludeTrailingPathDelimiter(edLevel2Path.Text)) then
+  begin
+    ShowMessage('The level to merge and the level to merge it into are the same level. Use "Duplicate rooms" in the editor for that.');
+    Application.Terminate;
+    Exit;
   end;
 
   btnOpenLevel1.Click;
@@ -339,6 +425,7 @@ procedure TForm1.FormDestroy(Sender: TObject);
 var
   i: integer;
 begin
+  FreeAndNil(fImporter);
   for i:=Low(fLevels) to High(fLevels) do
   begin
     if Assigned(fLevels[i]) then
@@ -394,15 +481,18 @@ end;
 function TForm1.SelectLevel(ACaption: string; out ALevelPath: string): boolean;
 var
   dlg: TdlgInstalledLevelList;
+  aResult: integer;
 begin
   result:=false;
+  ALevelPath:='';
   // open initial level
   dlg := TdlgInstalledLevelList.Create(nil);
   dlg.Caption:=ACaption;
   dlg.KSDir := fKSDir;
   try
     dlg.Caption := ACaption;
-    case dlg.ShowModal() of
+    aResult:=dlg.ShowModal();
+    case aResult of
       mrKSDirNotFound:
       begin
         gLog.Log(LOG_ERROR, 'KS folder not found.');
@@ -420,7 +510,7 @@ begin
     end;
 
     ALevelPath := dlg.Path;
-    result:=true;
+    result:=(aResult = mrOK) and (ALevelPath <> '');
   finally
     dlg.Release();
   end;
@@ -434,12 +524,18 @@ begin
   aLevel := TKSLevel.Create(gLog);
   InitProgress('Loading level...');
   aLevel.OnProgress := @OnLoadProgress;
+  result:=false;
   try
     aLevel.LoadFromFile(ALevelFile);
   except
-    aLevel.Free();
-    FinitProgress();
-    Exit;
+    on e: Exception do
+    begin
+      aLevel.Free();
+      FinitProgress();
+      gLog.Log(LOG_ERROR, 'Cannot open level "' + ALevelFile + '": ' + e.Message);
+      ShowMessage('Cannot open level "' + ALevelFile + '": ' + e.Message);
+      Exit;
+    end;
   end;
   FinitProgress();
   if Assigned(fLevels[ALevelNo]) then
@@ -454,6 +550,7 @@ begin
     fMapViews[ALevelNo].GoToCoord(aLevel.StartRoomX, aLevel.StartRoomY);
     GotoRoom(ALevelNo, aLevel.StartRoomX, aLevel.StartRoomY);
   end;
+  result:=true;
 end;
 
 procedure TForm1.GoToRoom(LevelNo: integer; XPos: integer; YPos: integer);
