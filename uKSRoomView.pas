@@ -13,9 +13,9 @@ uses
 	Graphics,
 	ExtCtrls,
 	Messages,
-	IntfGraphics,
+	uKSPixMap,
+	uKSImageIO,
 	uKSGraphic,
-	uKSRender,
 	uVectors,
 	uKSRepresentations;
 
@@ -34,9 +34,13 @@ type
 		fShowNeighbors: boolean;
 		fLayWid: integer;
 		fLayHei: integer;
-		fBkgImg: TKSImage;
-		fLayImg: array[0..8] of TKSImage;
-		fRoomImg: TKSImage;
+		fBkgImg: TKSPixMap;		// gradient (opaque)
+		fLayImg: array[0..8] of TKSPixMap;		// 0..3 tiles, 4..7 objects, 8 passability overlay
+		fRoomImg: TKSPixMap;		// the composed, opaque picture
+		fScreenBmp: TBitmap;		// fRoomImg as a native bitmap, rebuilt only when fScreenDirty
+		fBuffer: TBitmap;		// double buffer for the overlays (vectors, crossed-out rooms)
+		fScreenDirty: boolean;
+		fObjectBlend: boolean;
 		fLayVis: array[0..8] of boolean;
 		fBkgVis: boolean;
 		fBkgColor: integer;
@@ -56,6 +60,7 @@ type
 		function  fGetLayVis(iIdx: integer): boolean;
 		procedure fSetLayVis(iIdx: integer; iVal: boolean);
 		procedure fSetBkgVis(iVal: boolean);
+		procedure fSetObjectBlend(iVal: boolean);
 
 		procedure UpdateSize();		// updates fLayWid, fLayHei, Width and Height according to fShowNeighbors; sets fXXXImg array lengths
 
@@ -65,11 +70,12 @@ type
 
 		procedure CheckRoomContents();		// checks fRoomBackup against fRoom.Data, updates fLayImg and fRoomImg if necessary
 		procedure RedrawImgs();		// updates fBkgImg, fLayImg and fRoomImg
+		procedure EnsureTileset(iTileset: TKSTileset);
 		procedure RedrawBkgImg();
 		procedure RedrawLayImgTile (iLayer: integer);		// updates fLayImg for tile layers
 		procedure RedrawLayImgObj  (iLayer: integer);		// updates fLayImg for obj layers
 		procedure RedrawLayImgPass ();		// updates fLayImg[8] for passability
-		procedure RedrawBkgImgRX   (t, l, b, r: integer; region:TRect; iRoom: TKSRoom);
+		procedure RedrawBkgImgR    (t, l, b, r, xpofs, ypofs: integer; iRoom: TKSRoom);
 		procedure RedrawLayImgTileR(t, l, b, r, xpofs, ypofs: integer; iRoom: TKSRoom; iLayer: integer);
 		procedure RedrawLayImgObjR (t, l, b, r, xpofs, ypofs: integer; iRoom: TKSRoom; iLayer: integer);
 		procedure RedrawLayImgPassR(t, l, b, r, xpofs, ypofs: integer; iRoom: TKSRoom);
@@ -99,6 +105,9 @@ type
 		procedure SetCoords(iXPos, iYPos: integer);
 
 		property Room: TKSRoom read fRoom write fSetRoom;
+		{ False (default, like the original KSLC): a later object of the same layer overwrites the pixels
+		  of an earlier one, transparent ones included. True: objects are alpha-blended over each other. }
+		property ObjectBlend: boolean read fObjectBlend write fSetObjectBlend;
 		property LayerVisible[idx: integer]: boolean read fGetLayVis write fSetLayVis;
 
 	published
@@ -208,17 +217,21 @@ destructor  TKSRoomView.Destroy();
 var
 	i: integer;
 begin
-	fLayWid := 0;
-	fLayHei := 0;
-	for i := 0 to 8 do
-	begin
-//		SetLength(fLayImg[i], 0);
-	end;
-//	SetLength(fRoomImg, 0);
 	if (Assigned(fLevel)) then
 	begin
 		fLevel.ChangedListeners.Del(OnLevelChanged);
 	end;
+	for i := 0 to 8 do
+	begin
+		fLayImg[i].Free();
+		fLayImg[i] := nil;
+	end;
+	fBkgImg.Free();
+	fRoomImg.Free();
+	fScreenBmp.Free();
+	fBuffer.Free();
+	fLayWid := 0;
+	fLayHei := 0;
 	inherited Destroy();
 end;
 
@@ -287,7 +300,7 @@ end;
 procedure TKSRoomView.fSetRoom(iRoom: TKSRoom);
 begin
 	fRoom := iRoom;
-	if (fRoom.Parent <> fLevel) then
+	if (Assigned(fRoom) and (fRoom.Parent <> fLevel)) then
 	begin
 		fLevel := fRoom.Parent;
 		if (Assigned(fLevel)) then
@@ -354,6 +367,11 @@ begin
 		Exit;
 	end;
 	fLayVis[iIdx] := iVal;
+	if (iIdx = 8) then
+	begin
+		// the passability overlay is only computed while it is visible
+		fShouldRedrawLay := true;
+	end;
 	fShouldRecompose := true;
 	Invalidate();
 end;
@@ -377,10 +395,24 @@ end;
 
 
 
+procedure TKSRoomView.fSetObjectBlend(iVal: boolean);
+begin
+	if (fObjectBlend = iVal) then
+	begin
+		Exit;
+	end;
+	fObjectBlend := iVal;
+	fShouldRedrawLay := true;
+	Invalidate();
+end;
+
+
+
+
+
 procedure TKSRoomView.UpdateSize();
 var
 	i: integer;
-	ArrSize: integer;
 begin
 	if (fShowNeighbors) then
 	begin
@@ -393,14 +425,17 @@ begin
 		fLayHei := 24 * 10;
 	end;
 
-	// set array lengths for fBkgImg, fLayImg[] and fRoomImg:
-	ArrSize := fLayWid * fLayHei;
+	// (re)allocate the pixel buffers; the old ones are reused, never leaked:
 	for i := 0 to 8 do
 	begin
-		fLayImg[i]:=TKSImage.Create(fLayWid,fLayHei);
+		if not(Assigned(fLayImg[i])) then fLayImg[i] := TKSPixMap.Create();
+		fLayImg[i].SetSize(fLayWid, fLayHei);
 	end;
-	fBkgImg:=TKSImage.Create(fLayWid,fLayHei);
-	fRoomImg:=TKSImage.Create(fLayWid,fLayHei);
+	if not(Assigned(fBkgImg)) then fBkgImg := TKSPixMap.Create();
+	fBkgImg.SetSize(fLayWid, fLayHei);
+	if not(Assigned(fRoomImg)) then fRoomImg := TKSPixMap.Create();
+	fRoomImg.SetSize(fLayWid, fLayHei);
+	fRoomImg.Fill(KSColorToPixel(fBkgColor));
 
 	Self.Constraints.MaxHeight := fLayHei;
 	Self.Constraints.MinHeight := fLayHei;
@@ -409,6 +444,7 @@ begin
 	Self.Width := fLayWid;
 	Self.Height := fLayHei;
 
+	fScreenDirty := true;
 	fShouldRedrawLay := true;
 	Invalidate();
 end;
@@ -422,8 +458,6 @@ end;
 
 procedure TKSRoomView.Paint();
 var
-	ptr: pointer;
-	bmp: TBitmap;
 	i: integer;
 begin
 	if (fShouldRedrawLay) then
@@ -439,59 +473,65 @@ begin
 		RecomposeRoomImg();
 	end;
 
-//	ptr := @(fRoomImg[0]);
-	// for unknown reasons SetDIBitsToDevice sometimes fails with ptr, so better use a per-scanline-set
-	bmp := TBitmap.Create();
-	try
-		bmp.Width := fLayWid;
-		bmp.Height := fLayHei;
-		bmp.PixelFormat := pf32Bit;
-
-		bmp.Canvas.Brush.Color := Self.Color;
-		bmp.Canvas.Brush.Style := bsSolid;
-		bmp.Canvas.FillRect(Rect(0, 0, 650, 290));
-
-		fRoomImg.Draw(bmp.Canvas,0,0);
-
-		bmp.Canvas.Brush.Color := Self.Color;
-		bmp.Canvas.Brush.Style := bsSolid;
-		bmp.Canvas.FillRect(Rect(0, 0, 24, 24));
-		bmp.Canvas.FillRect(Rect(626, 0, 650, 24));
-		bmp.Canvas.FillRect(Rect(0, 266, 24, 290));
-		bmp.Canvas.FillRect(Rect(626, 266, 650, 290));
-
-		// draw missing rooms:
-		bmp.Canvas.Pen.Color := 0;
-		bmp.Canvas.Pen.Style := psSolid;
-//		bmp.Canvas.Brush.Color := 0;
-		if not(Assigned(fRoom)) then
-		begin
-			CrossOutBox(bmp.Canvas, 0, 0, 289, 649);
-		end
-		else
-		begin
-			if not(Assigned(fRoom.RoomUp))    then CrossOutBox(bmp.Canvas,   0,  24,  24, 625);
-			if not(Assigned(fRoom.RoomLeft))  then CrossOutBox(bmp.Canvas,  24,   0, 265,  24);
-			if not(Assigned(fRoom.RoomRight)) then CrossOutBox(bmp.Canvas,  24, 625, 265, 649);
-			if not(Assigned(fRoom.RoomDown))  then CrossOutBox(bmp.Canvas, 265,  24, 289, 624);
-		end;
-
-		// draw vectors:
-		for i := 0 to fNumVectors - 1 do
-		begin
-			if (
-				fVector[i].Visible and
-				((fVector[i].Room = fRoom) or not(Assigned(fVector[i].Room)))
-			) then
-			begin
-				fVector[i].Draw(bmp.Canvas);
-			end;
-		end;
-
-		Canvas.Draw(0, 0, bmp);
-	finally
-		bmp.Free();
+	// fRoomImg -> native bitmap: one memory copy, and only when the picture actually changed
+	if (fScreenDirty or not(Assigned(fScreenBmp))) then
+	begin
+		if not(Assigned(fScreenBmp)) then fScreenBmp := TBitmap.Create();
+		KSPixMapToBitmap(fRoomImg, fScreenBmp);
+		fScreenDirty := false;
 	end;
+
+	// double buffer (kept between paints) so that the overlay does not flicker:
+	if not(Assigned(fBuffer)) then
+	begin
+		fBuffer := TBitmap.Create();
+	end;
+	if ((fBuffer.Width <> fLayWid) or (fBuffer.Height <> fLayHei)) then
+	begin
+		fBuffer.SetSize(fLayWid, fLayHei);
+	end;
+
+	fBuffer.Canvas.Draw(0, 0, fScreenBmp);
+
+	if (fShowNeighbors) then
+	begin
+		// the four corners of the 27 x 12 frame never show a room:
+		fBuffer.Canvas.Brush.Color := Self.Color;
+		fBuffer.Canvas.Brush.Style := bsSolid;
+		fBuffer.Canvas.FillRect(Rect(0, 0, 24, 24));
+		fBuffer.Canvas.FillRect(Rect(626, 0, 650, 24));
+		fBuffer.Canvas.FillRect(Rect(0, 266, 24, 290));
+		fBuffer.Canvas.FillRect(Rect(626, 266, 650, 290));
+	end;
+
+	// draw missing rooms:
+	fBuffer.Canvas.Pen.Color := 0;
+	fBuffer.Canvas.Pen.Style := psSolid;
+	if not(Assigned(fRoom)) then
+	begin
+		CrossOutBox(fBuffer.Canvas, 0, 0, fLayHei - 1, fLayWid - 1);
+	end
+	else if (fShowNeighbors) then
+	begin
+		if not(Assigned(fRoom.RoomUp))    then CrossOutBox(fBuffer.Canvas,   0,  24,  24, 625);
+		if not(Assigned(fRoom.RoomLeft))  then CrossOutBox(fBuffer.Canvas,  24,   0, 265,  24);
+		if not(Assigned(fRoom.RoomRight)) then CrossOutBox(fBuffer.Canvas,  24, 625, 265, 649);
+		if not(Assigned(fRoom.RoomDown))  then CrossOutBox(fBuffer.Canvas, 265,  24, 289, 624);
+	end;
+
+	// draw vectors:
+	for i := 0 to fNumVectors - 1 do
+	begin
+		if (
+			fVector[i].Visible and
+			((fVector[i].Room = fRoom) or not(Assigned(fVector[i].Room)))
+		) then
+		begin
+			fVector[i].Draw(fBuffer.Canvas);
+		end;
+	end;
+
+	Canvas.Draw(0, 0, fBuffer);
 end;
 
 
@@ -513,11 +553,8 @@ begin
 	// TODO: check layer by layer, update layers that don't match, recompose if needed
 	RedrawImgs();		// until re-done, skip check and force an update every time
 
-	fRoomBackup := fRoom.Data;
-
 	fShouldCheckLay := false;
 end;
-
 
 
 
@@ -529,12 +566,11 @@ var
 begin
 	if (not(Assigned(fRoom)) or not(Assigned(fLevel))) then
 	begin
-		for i := 0 to fLayWid * fLayHei - 1 do
-		begin
-//			fRoomImg[i] := fBkgColor;
-		end;
+		fRoomImg.Fill(KSColorToPixel(fBkgColor));
+		fScreenDirty := true;
 		fShouldCheckLay := false;
 		fShouldRedrawLay := false;
+		fShouldRecompose := false;
 		Exit;
 	end;
 
@@ -551,7 +587,7 @@ begin
 	RecomposeRoomImg();
 
 	fRoomBackup := fRoom.Data;
-	
+
 	fShouldCheckLay := false;
 	fShouldRedrawLay := false;
 end;
@@ -560,25 +596,16 @@ end;
 
 
 
-procedure TKSRoomView.RedrawBkgImg();
-begin  //procedure RedrawBkgImgR    (top, left, bottom, right, xpofs, ypofs: integer; iRoom: TKSRoom);
-        fBkgImg.Clear;
-
-        if (fShowNeighbors) then
+procedure TKSRoomView.EnsureTileset(iTileset: TKSTileset);
+begin
+	if (not(Assigned(iTileset)) or Assigned(iTileset.Img)) then
 	begin
-		RedrawBkgImgRX(25, 25, 265, 625, TRect.Create(0, 0, 600, 240), fRoom);
-
-                if (Assigned(fRoom)) then
-		begin
-			RedrawBkgImgRX( 25,   0, 265,  24, TRect.Create(576,0,600,240), fRoom.RoomLeft);
-			RedrawBkgImgRX(  0,  25,  24, 625, TRect.Create(0,216,600,240), fRoom.RoomUp);
-			RedrawBkgImgRX( 25, 626, 265, 649, TRect.Create(0,0,24,240), fRoom.RoomRight);
-			RedrawBkgImgRX(266,  25, 290, 625, TRect.Create(0,0,600,24), fRoom.RoomDown);
-		end;
-	end
-	else
-	begin
-		RedrawBkgImgRX(0, 0, 240, 600, TRect.Create(0, 0, 600, 240), fRoom);
+		Exit;
+	end;
+	try
+		fLevel.LoadTileset(iTileset.Number);
+	except
+		// TKSTileset.Load() has already logged it; a missing tileset just draws nothing
 	end;
 end;
 
@@ -586,27 +613,34 @@ end;
 
 
 
-(*
-procedure CopyRegion(aSource: TLazIntfImage; aDest:TLazIntfImage; aSrcRect: TRect; aTarget: TPoint);
-var
-  I,J: LongInt;
+procedure TKSRoomView.RedrawBkgImg();
 begin
-  for i:= aSrcRect.Left to aSrcRect.Right do
-  begin
-    for j:=aSrcRect.Top to aSrcRect.Bottom do
-    begin
-      aDest.Pixels[i+aTarget.X,j+aTarget.Y]:=aSource.Pixels[i,j];
-    end;
-  end;
-end;
-*)
+	fBkgImg.Clear();
 
-procedure TKSRoomView.RedrawBkgImgRX(t, l, b, r: integer; region: TRect; iRoom: TKSRoom);
+	if (fShowNeighbors) then
+	begin
+		RedrawBkgImgR(25, 25, 265, 625, 25, 25, fRoom);
+		if (Assigned(fRoom)) then
+		begin
+			RedrawBkgImgR( 25,   0, 265,  24, -576,   25, fRoom.RoomLeft);
+			RedrawBkgImgR(  0,  25,  24, 625,   25, -216, fRoom.RoomUp);
+			RedrawBkgImgR( 25, 626, 265, 649,  626,   25, fRoom.RoomRight);
+			RedrawBkgImgR(266,  25, 290, 625,   25,  266, fRoom.RoomDown);
+		end;
+	end
+	else
+	begin
+		RedrawBkgImgR(0, 0, 240, 600, 0, 0, fRoom);
+	end;
+end;
+
+
+
+
+
+procedure TKSRoomView.RedrawBkgImgR(t, l, b, r, xpofs, ypofs: integer; iRoom: TKSRoom);
 var
 	bkg: TKSImage;
-	bkgFill: TKSImage;
-	y: integer;
-	tile: TLazIntfImage;
 begin
 	if (not(Assigned(iRoom))) then
 	begin
@@ -614,28 +648,20 @@ begin
 	end;
 
 	bkg := fLevel.Background[iRoom.Data.Background];
-	if (Assigned(bkg) {and bkg.Empty}) then
+	if (Assigned(bkg) and bkg.Empty) then
 	begin
-		fLevel.LoadBackground(iRoom.Data.Background);
+		try
+			fLevel.LoadBackground(iRoom.Data.Background);
+		except
+			// already logged by TKSLevel.LoadBackground(); no gradient = nothing drawn
+		end;
 	end;
 
-        bkgFill := fLevel.BackgroundFill[iRoom.Data.Background];
-
-        if not (Assigned(bkgFill)) then
-        begin
-                bkgFill:=TKSImage.Create(600,240);
-
-                for y:=0 to ((600)div bkg.Width)-1 do
-                begin
-                  bkgFill.AddLayer(bkg,y*bkg.Width,0);
-                end;
-
-        end;
-
-        tile:=CreateRegion(bkgFill.GetLazImg,region);
-
-        fBkgImg.GetLazImg.CopyPixels(tile,l,t);
-
+	if (Assigned(bkg) and not(bkg.Empty)) then
+	begin
+		// the gradient is repeated over the region; its (0,0) sits at (xpofs, ypofs):
+		fBkgImg.TileFrom(bkg.Pix, l, t, r - l, b - t, xpofs, ypofs);
+	end;
 end;
 
 
@@ -644,7 +670,7 @@ end;
 
 procedure TKSRoomView.RedrawLayImgTile(iLayer: integer);		// updates fLayImg for tile layers
 begin
-	fLayImg[iLayer].Clear;
+	fLayImg[iLayer].Clear();
 
 	if (fShowNeighbors) then
 	begin
@@ -670,30 +696,16 @@ end;
 procedure TKSRoomView.RedrawLayImgTileR(t, l, b, r, xpofs, ypofs: integer; iRoom: TKSRoom; iLayer: integer);
 var
 	RoomX, RoomY: integer;
-	x, y: integer;		// coords in the tile
-	ix, iy: integer; //tile's coords of the tileset img (no. of tile)
-	tx, ty: integer;		// tile's coords in the tileset img (absolute pos in pixels)
+	tv: integer;		// the tile byte: bit 7 selects the tileset, bits 0..6 the tile in it
 	ts: TKSTileset;
-	ypos: integer;
-	rx24, ry24: integer;
-	dstx, dsty: integer;
-	tile: TLazIntfImage;
-	png: TPortableNetworkGraphic;
-
 begin
 	if not(Assigned(iRoom)) then
 	begin
 		Exit;
 	end;
 
-	if not(Assigned(iRoom.Tileset[0].Img)) then
-	begin
-		fLevel.LoadTileset(iRoom.Tileset[0].Number);
-	end;
-	if not(Assigned(iRoom.Tileset[1].Img)) then
-	begin
-		fLevel.LoadTileset(iRoom.Tileset[1].Number);
-	end;
+	EnsureTileset(iRoom.Tileset[0]);
+	EnsureTileset(iRoom.Tileset[1]);
 
 	for RoomY := (t - ypofs) div 24 to (b - ypofs + 23) div 24 do
 	begin
@@ -701,29 +713,25 @@ begin
 		begin
 			continue;
 		end;
-		ry24 := RoomY * 24;
 		for RoomX := (l - xpofs) div 24 to (r - xpofs + 23) div 24 do
 		begin
 			if (RoomX < 0) or (RoomX >= 25) then
 			begin
 				continue;
 			end;
-			ts := iRoom.Tileset[iRoom.Data.Tile[iLayer].Tile[RoomY, RoomX] shr 7];
-			if not(Assigned(ts.Img)) then
+			tv := iRoom.Data.Tile[iLayer].Tile[RoomY, RoomX];
+			ts := iRoom.Tileset[tv shr 7];
+			if not(Assigned(ts) and Assigned(ts.Img)) then
 			begin
 				continue;
 			end;
-			ix := ((iRoom.Data.Tile[iLayer].Tile[RoomY, RoomX] and $7f) mod 16);
-			iy := ((iRoom.Data.Tile[iLayer].Tile[RoomY, RoomX] and $7f) div 16);
-                        tile:=ts.GetTile(ix,iy);
-
-                        fLayImg[iLayer].GetLazImg.CopyPixels(tile,RoomX*24+xpofs,RoomY*24+ypofs,True);
-
+			// whole 24 x 24 block, alpha included (the tile 0 of the sheet is transparent);
+			// clipping to the layer is done by the pixmap
+			fLayImg[iLayer].CopyFrom(ts.Img.Pix,
+				((tv and $7f) mod 16) * 24, ((tv and $7f) div 16) * 24, 24, 24,
+				RoomX * 24 + xpofs, RoomY * 24 + ypofs);
 		end;		// for RoomX
 	end;		// for RoomY
-
-//	SaveAsPng(fLayIntfImg[iLayer],'D:\Debug\layer'+IntToStr(iLayer)+'.png');
-
 end;
 
 
@@ -731,10 +739,8 @@ end;
 
 
 procedure TKSRoomView.RedrawLayImgObj (iLayer: integer);		// updates fLayImg for obj layers
-var
-	i: integer;
 begin
-	fLayImg[iLayer].Clear;
+	fLayImg[iLayer].Clear();
 
 	// draw objects:
 	if (fShowNeighbors) then
@@ -761,12 +767,7 @@ end;
 procedure TKSRoomView.RedrawLayImgObjR(t, l, b, r, xpofs, ypofs: integer; iRoom: TKSRoom; iLayer: integer);
 var
 	Obj: TKSObject;
-	x, y: integer;
-	ypos, wid: integer;
 	RoomX, RoomY: integer;
-	tile:TLazIntfImage;
-	rx24: integer;
-	dstx, dsty: integer;
 begin
 	if not(Assigned(iRoom)) then
 	begin
@@ -796,17 +797,24 @@ begin
 				continue;
 			end;
 			obj.NeedImage();
-			if not(Assigned(obj.Img)) then
+			if not(Assigned(obj.Img) and not(obj.Img.Empty)) then
 			begin
 				continue;
 			end;
-                        tile := obj.Img.GetLazImg;
-                        fLayImg[iLayer].GetLazImg.CopyPixels(tile,RoomX*24+xpofs,RoomY*24+ypofs,True);
+			// the object is drawn at its own size (it can be bigger than a cell), top-left at the cell
+			if (fObjectBlend) then
+			begin
+				fLayImg[iLayer].BlendFrom(obj.Img.Pix, 0, 0, obj.Img.Width, obj.Img.Height,
+					RoomX * 24 + xpofs, RoomY * 24 + ypofs);
+			end
+			else
+			begin
+				// like the original KSLC: later objects of a layer overwrite earlier ones
+				fLayImg[iLayer].CopyFrom(obj.Img.Pix, 0, 0, obj.Img.Width, obj.Img.Height,
+					RoomX * 24 + xpofs, RoomY * 24 + ypofs);
+			end;
 		end;		// for RoomX
 	end;		// for RoomY
-
-	//SaveAsPng(fLayIntfImg[iLayer],'D:\Debug\layer'+IntToStr(iLayer)+'.png');
-
 end;
 
 
@@ -815,6 +823,12 @@ end;
 
 procedure TKSRoomView.RedrawLayImgPass();		// updates fLayImg[8] for passability
 begin
+	fLayImg[8].Clear();
+	if not(fLayVis[8]) then
+	begin
+		Exit;		// nobody sees it, so do not pay for computing the passability of up to 5 rooms
+	end;
+
 	if (fShowNeighbors) then
 	begin
 		RedrawLayImgPassR(25, 25, 265, 625, 25, 25, fRoom);
@@ -839,21 +853,13 @@ end;
 procedure TKSRoomView.RedrawLayImgPassR(t, l, b, r, xpofs, ypofs: integer; iRoom: TKSRoom);
 var
 	x, y: integer;
-	ypos: integer;
-	v: integer;
+	row: PKSPixelArray;
+	v: TKSPixel;
 	upos, vpos: integer;
 begin
 	if not(Assigned(iRoom)) then
 	begin
-		for y := t to b - 1 do
-		begin
-			ypos := y * fLayWid;
-			for x := l to r - 1 do
-			begin
-//				fLayImg[8][x + ypos] := 0;
-			end;		// for x
-		end;		// for y
-		Exit;
+		Exit;		// the layer was cleared (transparent) before
 	end;
 	if not(Assigned(iRoom.Passable)) then
 	begin
@@ -862,18 +868,22 @@ begin
 
 	for y := t to b - 1 do
 	begin
-		ypos := y * fLayWid;
+		if ((y < 0) or (y >= fLayHei)) then continue;
 		upos := y - ypofs;
+		if ((upos < 0) or (upos >= 240)) then continue;
+		row := fLayImg[8].ScanLine[y];
 		for x := l to r - 1 do
 		begin
+			if ((x < 0) or (x >= fLayWid)) then continue;
 			vpos := (x - xpofs);
+			if ((vpos < 0) or (vpos >= 600)) then continue;
 			case iRoom.Passable[vpos, upos] of
-				KSPASS_IMPASSABLE: v := $7f0000ff;		// red
-				KSPASS_INVWALL:    v := $7f00cfff;		// yellow?
-				KSPASS_INVHOLE:    v := $7f00ff00;		// green
+				KSPASS_IMPASSABLE: v := $7fFF0000;		// red
+				KSPASS_INVWALL:    v := $7fFFCF00;		// yellow?
+				KSPASS_INVHOLE:    v := $7f00FF00;		// green
 				else               v := 0;
 			end;
-//			fLayImg[8][x + ypos] := v;
+			row[x] := v;
 		end;
 	end;		// for y
 end;
@@ -884,77 +894,35 @@ end;
 
 procedure TKSRoomView.RecomposeRoomImg();		// recomposes fRoomImg from fBkgImg and fLayImg[]s
 const
-	//LayerSeq: array[0..8] of integer = (0, 1, 2, 4, 5, 3, 6, 7, 8); //strange z-order, reason unknown
-	LayerSeq: array[0..8] of integer = (0, 1, 2, 3, 4, 5, 6, 7, 8);
+	// z-order of the layers, back to front: tiles 0,1,2, objects 4,5, tiles 3, objects 6,7, passability.
+	// This is the order of the original KSLC (the Lazarus port had changed it to 0..8).
+	LayerSeq: array[0..8] of integer = (0, 1, 2, 4, 5, 3, 6, 7, 8);
 var
-	ArrSize: integer;
-	i, j: integer;
-	Alpha: integer;
+	i: integer;
 	LayerNum: integer;
 begin
-	ArrSize := fLayWid * fLayHei;
+	// always start from an opaque colour: what is shown never depends on stale pixels
+	fRoomImg.Fill(KSColorToPixel(fBkgColor));
 
-	if (not(Assigned(fRoom)) or not(Assigned(fLevel))) then
+	if (Assigned(fRoom) and Assigned(fLevel)) then
 	begin
-		for i := 0 to ArrSize - 1 do
+		if (fBkgVis) then
 		begin
-//			fRoomImg[i] := fBkgColor;
-		end;
-		fShouldRecompose := false;
-		Exit;
-	end;
-
-	fRoomImg.Clear;
-
-	if (fBkgVis) then
-	begin
-		fRoomImg.AddLayer(fBkgImg,0,0);
-		//SaveAsPng(fRoomIntfImg,'D:\Debug\roomwritten.png');
-	end
-	else
-	begin
-		(*
-		for j := 0 to ArrSize - 1 do
-		begin
-			fRoomImg[j] := fBkgColor;
-		end;
-		*)
-	end;
-
-	for i := 0 to 8 do
-	begin
-		LayerNum := LayerSeq[i];
-		if not(fLayVis[LayerNum]) then
-		begin
-			continue;
+			fRoomImg.BlendFrom(fBkgImg, 0, 0, fLayWid, fLayHei, 0, 0);
 		end;
 
-		fRoomImg.AddLayer(fLayImg[LayerNum],0,0)
-
-		//SaveAsPng(fRoomIntfImg,'D:\Debug\roomwritten'+IntToStr(i)+'.png');
-		(*
-		for j := 0 to ArrSize - 1 do
+		for i := 0 to 8 do
 		begin
-			Alpha := fLayImg[LayerNum][j] shr 24;
-			case Alpha of
-				0: ;		// nothing needed, full transparency
-				255: fRoomImg[j] := fLayImg[LayerNum][j];		// full opacity
-				else fRoomImg[j] := MixColor(fRoomImg[j], fLayImg[LayerNum][j], Alpha);
+			LayerNum := LayerSeq[i];
+			if not(fLayVis[LayerNum]) then
+			begin
+				continue;
 			end;
+			fRoomImg.BlendFrom(fLayImg[LayerNum], 0, 0, fLayWid, fLayHei, 0, 0);
 		end;
-		*)
 	end;
 
-        (*
-	for i := 0 to ArrSize - 1 do
-	begin
-		j := fRoomImg[i];
-		fRoomImg[i] := ((j and $ff0000) shr 16) or ((j and $ff) shl 16) or (j and $ff00);
-	end;
-        *)
-
-        //SaveAsPng(fRoomIntfImg,'D:\Debug\Screen.png');
-
+	fScreenDirty := true;
 	fShouldRecompose := false;
 end;
 

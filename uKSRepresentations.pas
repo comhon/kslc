@@ -13,13 +13,12 @@ uses
 	Classes,
 	SysUtils,
 	Graphics,
-	IntfGraphics,
 	uMultiEvent,
 	uKSObjects,
 	uKSObjPass,
 	uKSLog,        
-	uKSGraphic,
-	uKSRender;
+	uKSPixMap,
+	uKSGraphic;
 
 
 
@@ -111,20 +110,15 @@ type
 		Number: integer;
 		NeedsLoading: boolean;
 		IsLoaded: boolean;
-		Img: TKSImage;
+		Img: TKSImage;		// the whole tileset sheet (16 x 8 tiles of 24 x 24); tile 0 is forced transparent
 
 		Log: TKSLog;
-		TileCache: array[0..15,0..8] of TLazIntfImage;
-
-		// TODO: transparency preparations?
 
 		constructor Create(iNumber: integer; iLog: TKSLog);
 		destructor Destroy(); override;
 		procedure Clear();
 
 		procedure Load(iLevelDir: string);
-
-		function GetTile(ix,iy: integer): TLazIntfImage;
 	end;
 
 
@@ -195,7 +189,6 @@ type
 
 		Tileset: array[0..255] of TKSTileset;
 		Background: array[0..255] of TKSImage;
-		BackgroundFill: array[0..255] of TKSImage;
 
 		StartRoomX, StartRoomY: integer;
 		StartX, StartY: integer;
@@ -548,24 +541,10 @@ end;
 
 
 procedure TKSTileset.Clear();
-var
-	i,j: byte;
 begin
-	for i:=0 to 15 do
-	begin
-		for j:=0 to 7 do
-		begin
-			if Assigned(TileCache[i,j]) then TileCache[i,j].Free;
-			TileCache[i,j]:=nil;
-		end;
-	end;
-
-	if (IsLoaded) then
-	begin
-		Img.Free();
-		Img := nil;
-		IsLoaded := false;
-	end;
+	Img.Free();
+	Img := nil;
+	IsLoaded := false;
 end;
 
 
@@ -576,15 +555,20 @@ procedure TKSTileset.Load(iLevelDir: string);
 var
 	fnam: string;
 begin
-	Img := TKSImage.Create();
-	fnam := iLevelDir + 'Tilesets\Tileset' + IntToStr(Number) + '.png';
+	// a reload must not leak the previous sheet
+	Img.Free();
+	Img := nil;
+	IsLoaded := false;
+
+	fnam := ConcatPaths([iLevelDir,'Tilesets','Tileset' + IntToStr(Number) + '.png']);
 	if not(FileExists(fnam)) then
 	begin
 		fnam := ConcatPaths([gKSDir,'Data','Tilesets','Tileset' + IntToStr(Number) + '.png']);
 	end;
 	if Assigned(Log) then Log.Log(LOG_INFO, 'Loading tileset #' + IntToStr(Number) + ' from file "' + fnam + '"');
+	Img := TKSImage.Create();
 	try
-		Img.LoadFromPNGFile(fnam);
+		Img.LoadFromPNGFile(fnam, kpmSprite);
 	except
 		on e: Exception do
 		begin
@@ -592,31 +576,18 @@ begin
 			begin
 				Log.Log(LOG_ERROR, 'Cannot load tileset #' + IntToStr(Number) + ' from file "' + fnam + '", the following exception occurred: "' + e.Message + '"');
 			end;
+			// do not keep a half-initialised sheet around, a later attempt must be able to retry
+			Img.Free();
+			Img := nil;
 			raise;
 		end;
 	end;
+	// the zero-th tile is always fully transparent (as the original KSLC forced it)
+	Img.Pix.FillRect(0, 0, 24, 24, KS_PIX_TRANSPARENT);
+	Img.Changed();
 	IsLoaded := True;
 end;
 
-
-
-
-
-function TKSTileset.GetTile(ix, iy: integer): TLazIntfImage;
-var
-	tile: TLazIntfImage;
-	tx,ty: integer;
-begin
-	tx:= ix*24;
-	ty:= iy*24;
-	tile:=self.TileCache[ix,iy];
-	if tile = nil then
-	begin
-		tile:=CreateRegion(self.Img.GetLazImg,TRect.Create(tx,ty,tx+24,ty+24));
-		self.TileCache[ix,iy]:=tile;
-	end;
-	result:=tile;
-end;
 
 
 
@@ -705,30 +676,43 @@ procedure TKSRoom.UpdatePassable();
 var
 	lay, x, y, u, v: integer;		// iterators
 	ts, tx, ty: integer;
-	pngal: PByteArray;
+	row: PKSPixelArray;
 begin
 	if Assigned(Passable) then Exit;
 	New(Passable);
+	FillChar(Passable^, SizeOf(Passable^), 0);		// New() does not clear; rows 240..249 are never written below
 
-	// first from L3 using the tileset data:
+	// make sure both tilesets of this room are loaded (a missing file leaves the tile passable)
+	for ts := 0 to 1 do
+	begin
+		if (Assigned(Tileset[ts]) and not(Assigned(Tileset[ts].Img))) then
+		begin
+			try
+				Parent.LoadTileset(Tileset[ts].Number);
+			except
+				// already logged by TKSTileset.Load()
+			end;
+		end;
+	end;
+
+	// first from L3 using the tileset data: the alpha channel of the tile is the passability
 	for x := 0 to 24 do
 	begin
 		for y := 0 to 9 do
 		begin
 			ts := (Data.Tile[3].Tile[y, x] and $80) shr 7;
+			if not(Assigned(Tileset[ts]) and Assigned(Tileset[ts].Img)) then continue;
 			tx := ((Data.Tile[3].Tile[y, x] and $7f) mod 16) * 24;
 			ty := ((Data.Tile[3].Tile[y, x] and $7f) div 16) * 24;
+			if (tx + 24 > Tileset[ts].Img.Width) or (ty + 24 > Tileset[ts].Img.Height) then continue;		// sheet smaller than 384 x 192
 			for v := 0 to 23 do
 			begin
-                                //*h Needs reimplementation
-                                (*
-                                pngal := Tileset[ts].Img.AlphaScanline[ty + v];
+				row := Tileset[ts].Img.Pix.ScanLine[ty + v];
+				if not(Assigned(row)) then continue;
 				for u := 0 to 23 do
 				begin
-					Passable[x * 24 + u, y * 24 + v] := pngal[tx + u];
+					Passable[x * 24 + u, y * 24 + v] := Byte(row[tx + u] shr 24);
 				end;		// for u
-                                *)
-
 			end;		// for v
 		end;		// for y
 	end;		// for x
@@ -850,10 +834,6 @@ begin
 	for i := 0 to 255 do
 	begin
 		Background[i].Free();
-		if Assigned(BackgroundFill[i]) then
-		begin
-			BackgroundFill[i].Free();
-		end;
 		Tileset[i].Free();
 	end;
 	inherited Destroy();
@@ -1184,7 +1164,8 @@ begin
 	end;
 	if Assigned(Log) then Log.Log(LOG_INFO, 'Loading background #' + IntToStr(iNumber) + ' from file "' + fnam + '"');
 	try
-		Background[iNumber].LoadFromPNGFile(fnam);
+		Background[iNumber].LoadFromPNGFile(fnam, kpmOpaque);		// gradients ignore alpha, as in the original
+
 	except
 		on e: Exception do
 		begin
@@ -1588,7 +1569,7 @@ begin
 	
 	Img := TKSImage.Create();
 	try
-		Img.LoadFromPNGFile(fnam);
+		Img.LoadFromPNGFile(fnam, kpmSprite);
 	except
 		Img.Free();
 		Img := nil;

@@ -129,7 +129,8 @@ end;
 
 destructor TKSObjectChooser.Destroy();
 begin
-	// TODO
+	BankImage.Free();
+	ObjImage.Free();
 	inherited Destroy();
 end;
 
