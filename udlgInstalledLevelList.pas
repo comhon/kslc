@@ -214,8 +214,8 @@ begin
 	if (FindFirst(gKSDir + 'Worlds' + PathDelim + '*', faAnyFile, sr) = 0) then
 	begin
 		repeat
-            if sr.Name = '..' then continue;
-            if sr.Name = '.' then continue;
+			if sr.Name = '..' then continue;
+			if sr.Name = '.' then continue;
 			wrld := TWorldDesc.Create();
 			wrld.Path := IncludeTrailingpathDelimiter(KSConcatPaths([gKSDir,'Worlds',sr.Name]));
 			wrld.DirName := sr.Name;

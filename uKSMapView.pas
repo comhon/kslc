@@ -168,7 +168,7 @@ begin
 	fSelection := TList.Create();
 	SelectionRect := TVGRect.Create(0, 0, 0, 0, $7fff00);
 	fAddition := TList.Create();
-    SelectionRect.Visible:=false;
+	SelectionRect.Visible:=false;
 	RegVector(SelectionRect);
 end;
 
@@ -385,10 +385,10 @@ begin
 				if (y > Hei) then continue;
 				oStr:='x'+IntToStr(x)+'y'+IntToStr(y);
 				if oList.IndexOf(oStr)<>-1 then
-                                begin
-                                     bmp.Canvas.Brush.Color := $0000FF;
-                                end;
-                                r.Top := y + 1;
+				begin
+					bmp.Canvas.Brush.Color := $0000FF;
+				end;
+				r.Top := y + 1;
 				r.Left := x + 1;
 				r.Bottom := y + 8;
 				r.Right := x + 8;
@@ -485,7 +485,7 @@ end;
 
 procedure TKSMapView.ClearSelection();
 begin
-  Selection.Clear;
+	Selection.Clear;
 	RoomSelectionChanged();
 	Invalidate();
 end;

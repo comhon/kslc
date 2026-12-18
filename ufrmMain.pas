@@ -1561,7 +1561,7 @@ begin
 			CloseFile(f);
 		end;
 	{$IFDEF KS_WINDOWS}
-	KSRunProgram( gKSDir + 'Knytt Stories.exe', ['-Mode=Test'], gKSDir);
+		KSRunProgram( gKSDir + 'Knytt Stories.exe', ['-Mode=Test'], gKSDir);
 	{$ENDIF}
 	{$IFDEF KS_UNIX}
 		KSRunProgram( 'wine', [gKSDir + 'Knytt Stories.exe','-Mode=Test'], gKSDir);
@@ -1722,7 +1722,7 @@ begin
 	vis := false;
 	if (Assigned(TilesetSelection)) then
 	begin
-	pnt := rvMain.ScreenToClient(Mouse.CursorPos);
+		pnt := rvMain.ScreenToClient(Mouse.CursorPos);
 		InCurrentRoom := rvMain.CanvasToLogical(pnt, TileCoords, PixCoords, Room);
 		if (InCurrentRoom) then
 		begin

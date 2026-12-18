@@ -157,7 +157,7 @@ begin
 	InternetCloseHandle(hINet);
 	WebVersion := string(buffer);
         *)
-    WebVersion := 'ERROR';
+	WebVersion := 'ERROR';
 	
 	Synchronize(RecvNotify);
 end;

@@ -133,9 +133,9 @@ begin
 	Level := iLevel;
 	Target:= iTarget;
 	if Target<>nil then
-        begin
-          Width:=Width*2;
-        end;
+	begin
+		Width:=Width*2;
+	end;
 
 	MapView := TKSMapView.Create(Self);
 	MapView.Level := Level;
@@ -145,18 +145,18 @@ begin
 	MapView.OnRoomSelectionChanged := MapRoomSelectionChanged;
 	MapView.OnMouseUp := MapRoomMouseUp;
 
-      if Target<>nil then
-      begin
-	MapView2 := TKSMapView.Create(Self);
-	MapView2.Width:=Width div 2;
-	MapView2.Level := Target;
-	MapView2.Align := alRight;
-	MapView2.Parent := pMap;
-	MapView2.HighlightCenter := false;
-	MapView2.OnRoomSelectionChanged := MapRoomSelectionChanged;
-	MapView2.XPos:=1000;
-	MapView2.YPos:=1000;
-      end;
+	if Target<>nil then
+	begin
+		MapView2 := TKSMapView.Create(Self);
+		MapView2.Width:=Width div 2;
+		MapView2.Level := Target;
+		MapView2.Align := alRight;
+		MapView2.Parent := pMap;
+		MapView2.HighlightCenter := false;
+		MapView2.OnRoomSelectionChanged := MapRoomSelectionChanged;
+		MapView2.XPos:=1000;
+		MapView2.YPos:=1000;
+	end;
 
 	chbModRelContainedShifts.Checked := Settings.ModifyRelativeContainedShifts;
 	chbModAbsContainedShifts.Checked := Settings.ModifyAbsoluteContainedShifts;
@@ -186,18 +186,18 @@ procedure TdlgDuplicateRooms.FormCreate(Sender: TObject);
 begin
 //	tlOK.Glyph.LoadFromResourceName(HInstance, 'BBOK');
 //	tlCancel.Glyph.LoadFromResourceName(HInstance, 'BBCANCEL');
-      fDlgPreview:=TDlgRoomView.Create(Application);
+	fDlgPreview:=TDlgRoomView.Create(Application);
 end;
 
 procedure TdlgDuplicateRooms.chbUseSelectionChange(Sender: TObject);
 begin
-  MapRoomSelectionChanged(Sender);
+	MapRoomSelectionChanged(Sender);
 end;
 
 procedure TdlgDuplicateRooms.cbPreviewChange(Sender: TObject);
 begin
-  fdlgPreview.Visible:=cbPreview.Checked;
-  MapView.HighlightCenter := cbPreview.Checked;
+	fdlgPreview.Visible:=cbPreview.Checked;
+	MapView.HighlightCenter := cbPreview.Checked;
 end;
 
 
@@ -209,13 +209,13 @@ var
 	x, y: integer;
 begin
 	if Target <> nil then
-        begin
-             Duplicator := TRoomDuplicator.Create(Level, Target, MapView.Selection, (MapView.Selection.Count > 0));
+	begin
+		Duplicator := TRoomDuplicator.Create(Level, Target, MapView.Selection, (MapView.Selection.Count > 0));
 	end
 	else
-        begin
+	begin
 	Duplicator := TRoomDuplicator.Create(Level, MapView.Selection, (MapView.Selection.Count > 0));
-        end;
+	end;
 
 
 	Duplicator.Guess(x, y);
@@ -321,40 +321,40 @@ begin
 	lCollisionWarning.Visible := not(Duplicator.Check(OffsetX, OffsetY));
 	tlOK.Enabled := not(lCollisionWarning.Visible);		// colliding rooms are refused
 
-   if Target <> nil then
-   begin
-	aSelMapView:=MapView2;
-   end
-   else
-   begin
-	aSelMapView:=MapView;
+	if Target <> nil then
+	begin
+		aSelMapView:=MapView2;
+	end
+	else
+	begin
+		aSelMapView:=MapView;
 end;
 
 	aSelMapView.Addition.Clear();
 
 	if Duplicator.SelectionOnly then
-        begin
-          for i:=0 to MapView.Selection.Count-1 do
-          begin
-            aSelMapView.Addition.Add(MapView.Selection[i]);
-          end;
+	begin
+		for i:=0 to MapView.Selection.Count-1 do
+		begin
+			aSelMapView.Addition.Add(MapView.Selection[i]);
+		end;
 	end
 	else
-        begin
-          for i:=0 to Level.NumRooms-1 do
-          begin
-            aSelMapView.Addition.Add(Level.Room[i]);
-          end;
-        end;
+	begin
+		for i:=0 to Level.NumRooms-1 do
+		begin
+			aSelMapView.Addition.Add(Level.Room[i]);
+		end;
+	end;
 
 	aSelMapView.AdditionOffsetX:=OffsetX;
 	aSelMapView.AdditionOffsetY:=OffsetY;
 
 	r:=Level.GetRoom(MapView.XPos, MapView.YPos);
 	if r<>nil then
-        begin
-             fDlgPreview.rv1.Room:=r;
-        end;
+	begin
+		fDlgPreview.rv1.Room:=r;
+	end;
 
 	Invalidate;
 
@@ -369,21 +369,21 @@ begin
 	r:=Level.GetRoom(MapView.XPos, MapView.YPos);
 
 	for i:=0 to (MapView.Addition.Count)-1 do
-        begin
-          if (TKSRoom(MapView.Addition[i]).XPos+MapView.AdditionOffsetX = MapView.XPos) and
+	begin
+		if (TKSRoom(MapView.Addition[i]).XPos+MapView.AdditionOffsetX = MapView.XPos) and
              (TKSRoom(MapView.Addition[i]).YPos+MapView.AdditionOffsetY = MapView.YPos) then
-          begin
-            r:=MapView.Addition[i];
-            break;
-          end;
+		begin
+			r:=MapView.Addition[i];
+			break;
+		end;
 
-        end;
+	end;
 
 
 	if r<>nil then
-        begin
-             fDlgPreview.rv1.Room:=r;
-        end;
+	begin
+		fDlgPreview.rv1.Room:=r;
+	end;
 	Invalidate;
 end;
 
