@@ -87,6 +87,53 @@ begin
   end;
 end;
 
+// a damaged Map.bin must be refused with an error, not load as an empty or shorter level
+procedure CheckDamaged(const aMap, aOutDir: string);
+const
+  Kinds: array[0..2] of string = ('cut', 'flipped', 'garbage');
+var
+  fs: TFileStream;
+  buf: array of Byte;
+  kind, i: Integer;
+  lvl: TKSLevel;
+  dir: string;
+begin
+  dir := aOutDir + '/dmg/';
+  ForceDirectories(dir);
+  for kind := 0 to High(Kinds) do
+  begin
+    fs := TFileStream.Create(aMap, fmOpenRead);
+    try
+      SetLength(buf, fs.Size);
+      fs.ReadBuffer(buf[0], fs.Size);
+    finally
+      fs.Free;
+    end;
+    case kind of
+      0: SetLength(buf, Length(buf) div 2);
+      1: buf[Length(buf) div 2] := buf[Length(buf) div 2] xor $55;
+      2: for i := 0 to High(buf) do buf[i] := Ord('a') + (i mod 20);
+    end;
+    fs := TFileStream.Create(dir + 'Map.bin', fmCreate);
+    try
+      fs.WriteBuffer(buf[0], Length(buf));
+    finally
+      fs.Free;
+    end;
+    lvl := TKSLevel.Create(nil);
+    try
+      try
+        lvl.LoadFromFile(dir + 'Map.bin');
+        info.Add('damaged ' + Kinds[kind] + ' loaded ' + IntToStr(lvl.NumRooms) + ' rooms');
+      except
+        on E: Exception do info.Add('damaged ' + Kinds[kind] + ' raised: ' + E.Message);
+      end;
+    finally
+      lvl.Free;
+    end;
+  end;
+end;
+
 var
   src, tgt, tgt2: TKSLevel;
   imp: TKSAssetImporter;
@@ -129,6 +176,7 @@ begin
   tgt2 := LoadLevel(tgtDir);
   DumpRooms(tgt2, 'tgt-after');
   RenderAll(tgt2, 'after_tgt');
+  CheckDamaged(IncludeTrailingPathDelimiter(tgtDir) + 'Map.bin', outDir);
   info.SaveToFile(outDir + '/merge.txt');
   WriteLn(info.Text);
   tgt2.Free; tgt.Free; src.Free; info.Free;
