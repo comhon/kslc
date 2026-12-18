@@ -15,6 +15,8 @@
 //   KS_LCL      - LCL build (default for FPC when KS_FMX is not defined)
 //   KS_WINDOWS  - Windows target (MSWINDOWS on old Delphi, WINDOWS on Free Pascal and Delphi XE2+)
 //   KS_UNIX     - Linux / macOS / Android target (UNIX, LINUX or POSIX)
+//   KS_FPC_UNICODE - (set by you, Free Pascal only) compile in the mode of Delphi 2009+ (string = UnicodeString),
+//                 to check the neutral units for Unicode problems without Delphi
 //   KS_CHECKS   - (set by you) keep range and overflow checking on, for tests
 //
 // Defines you may set in the project options:
@@ -26,7 +28,11 @@
 // casts, no POINTERMATH. That keeps them compiling on Delphi 7 and on 64-bit Android.
 
 {$IFDEF FPC}
-  {$MODE DELPHI}
+  {$IFDEF KS_FPC_UNICODE}
+    {$MODE DELPHIUNICODE}
+  {$ELSE}
+    {$MODE DELPHI}
+  {$ENDIF}
   {$DEFINE KS_FPC}
   {$DEFINE KS_INLINE}
   {$IFNDEF KS_FMX}

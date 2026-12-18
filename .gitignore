@@ -41,3 +41,19 @@ lib/
 
 # Application bundle for Mac OS
 *.app/
+
+## Delphi
+*.dcu
+*.bpl
+*.dcp
+*.dsk
+*.local
+*.identcache
+*.stat
+*.rsm
+*.map
+*.~*
+__history/
+__recovery/
+Win32/
+Win64/
