@@ -1,6 +1,6 @@
 unit uWebVersionCheckThread;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 

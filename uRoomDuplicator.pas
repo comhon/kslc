@@ -1,7 +1,7 @@
 
 unit uRoomDuplicator;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 

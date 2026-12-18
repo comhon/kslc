@@ -1,7 +1,7 @@
 
 unit uMultiEvent;
 
-{$MODE Delphi}
+{$I ksdefs.inc}
 
 interface
 
