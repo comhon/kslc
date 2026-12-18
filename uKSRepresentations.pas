@@ -207,6 +207,7 @@ type
 
 		IsModified: boolean;
 		ChangedListeners: TMultiEvent;
+		DestroyListeners: TMultiEvent;		// triggered at the start of Destroy(), so that views can let go of the level and its rooms
 
 		constructor Create(iLog: TKSLog);
 		destructor Destroy(); override;
@@ -803,6 +804,7 @@ begin
 	OtherParams := TStringList.Create();
 	ShiftList := TKSShiftList.Create();
 	ChangedListeners := TMultiEvent.Create();
+	DestroyListeners := TMultiEvent.Create();
 	IsModified := false;
 	if Assigned(Log) then Log.Log(LOG_INFO, 'TKSLevel.Create(): creating tileset holders');
 	for i := 0 to 255 do
@@ -820,8 +822,10 @@ destructor TKSLevel.Destroy();
 var
 	i: integer;
 begin
+	DestroyListeners.Trigger(Self);
 	Clear();
 	ChangedListeners.Free();
+	DestroyListeners.Free();
 	ShiftList.Free();
 	OtherParams.Free();
 	OtherParams := nil;

@@ -67,6 +67,7 @@ type
 		procedure Paint(); override;
 
 		procedure OnLevelChanged(Sender: TObject);		// only schedule an update, post a message
+		procedure OnLevelDestroying(Sender: TObject);	// the level is going away, along with its rooms: let go of both
 
 		procedure CheckRoomContents();		// checks fRoomBackup against fRoom.Data, updates fLayImg and fRoomImg if necessary
 		procedure RedrawImgs();		// updates fBkgImg, fLayImg and fRoomImg
@@ -220,6 +221,7 @@ begin
 	if (Assigned(fLevel)) then
 	begin
 		fLevel.ChangedListeners.Del(OnLevelChanged);
+		fLevel.DestroyListeners.Del(OnLevelDestroying);
 	end;
 	for i := 0 to 8 do
 	begin
@@ -302,10 +304,16 @@ begin
 	fRoom := iRoom;
 	if (Assigned(fRoom) and (fRoom.Parent <> fLevel)) then
 	begin
+		if (Assigned(fLevel)) then
+		begin
+			fLevel.ChangedListeners.Del(OnLevelChanged);		// moving to another level: leave the old one
+			fLevel.DestroyListeners.Del(OnLevelDestroying);
+		end;
 		fLevel := fRoom.Parent;
 		if (Assigned(fLevel)) then
 		begin
 			fLevel.ChangedListeners.Add(OnLevelChanged);
+			fLevel.DestroyListeners.Add(OnLevelDestroying);
 		end;
 	end;
 	OnLevelChanged(Self);
@@ -541,6 +549,19 @@ end;
 procedure TKSRoomView.OnLevelChanged(Sender: TObject);
 begin
 	fShouldCheckLay := true;
+	Invalidate();
+end;
+
+
+
+
+
+procedure TKSRoomView.OnLevelDestroying(Sender: TObject);
+begin
+	// the level frees itself together with its listener lists, so there is nothing to unregister from
+	fLevel := nil;
+	fRoom := nil;
+	fShouldCheckLay := false;
 	Invalidate();
 end;
 
