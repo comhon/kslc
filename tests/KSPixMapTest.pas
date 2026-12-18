@@ -249,6 +249,41 @@ begin
   end;
 end;
 
+{ ---- 3b. a new pixmap must be transparent whatever the heap contained ----
+  (the Lazarus port created its layers with uninitialised memory: issue #7) }
+
+procedure TestZeroInit;
+var
+  junk: array[0..39] of Pointer;
+  i, bad, n: Integer;
+  m: TKSPixMap;
+begin
+  // dirty the heap with a recognisable pattern and give it back
+  for i := 0 to High(junk) do
+  begin
+    GetMem(junk[i], 800000);
+    FillChar(junk[i]^, 800000, $AB);
+  end;
+  for i := 0 to High(junk) do FreeMem(junk[i]);
+
+  m := TKSPixMap.Create(650, 290);
+  try
+    bad := 0;
+    for n := 0 to 650 * 290 - 1 do
+      if m.Data^[n] <> 0 then Inc(bad);
+    Check(bad = 0, 'new pixmap has non-transparent pixels: ' + IntToStr(bad));
+    m.Fill($FFABABAB);
+    m.SetSize(650, 290);          // resize in place: must be cleared again
+    bad := 0;
+    for n := 0 to 650 * 290 - 1 do
+      if m.Data^[n] <> 0 then Inc(bad);
+    Check(bad = 0, 'resized pixmap has non-transparent pixels: ' + IntToStr(bad));
+    Check(m.GuardIntact, 'zero-init guard');
+  finally
+    m.Free;
+  end;
+end;
+
 { ---- 4. benchmark: what KSLC does for one room redraw ---- }
 
 function NowMs: Double;
@@ -317,6 +352,7 @@ begin
   TestBlendMath;
   TestBlitFuzz;
   TestTileFillKey;
+  TestZeroInit;
   Benchmark;
   WriteLn(Format('%d checks, %d failures', [Checks, Failures]));
   if Failures > 0 then Halt(1);
