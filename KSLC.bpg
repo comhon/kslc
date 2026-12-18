@@ -9,12 +9,15 @@ MAKE = $(ROOT)\bin\make.exe -$(MAKEFLAGS) -f$**
 DCC = $(ROOT)\bin\dcc32.exe $**
 BRCC = $(ROOT)\bin\brcc32.exe $**
 #------------------------------------------------------------------------------
-PROJECTS = KSLCComponents.bpl KSLC.exe
+PROJECTS = KSLCComponents.bpl KSLC.exe KSLCMerge.exe
 #------------------------------------------------------------------------------
 default: $(PROJECTS)
 #------------------------------------------------------------------------------
 
 KSLC.exe: KSLC.dpr
+  $(DCC)
+
+KSLCMerge.exe: KSLCMerge.dpr
   $(DCC)
 
 KSLCComponents.bpl: KSLCComponents.dpk

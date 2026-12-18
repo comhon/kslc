@@ -39,5 +39,21 @@ backup/
 *.bak
 lib/
 
+## Delphi
+*.dcu
+*.bpl
+*.dcp
+*.dsk
+*.local
+*.identcache
+*.stat
+*.rsm
+*.map
+*.~*
+__history/
+__recovery/
+Win32/
+Win64/
+
 # Application bundle for Mac OS
 *.app/

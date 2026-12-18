@@ -1,0 +1,29 @@
+MAINICON ICON "KSLC.ico"
+
+1 VERSIONINFO
+FILEVERSION 0,3,18,0
+PRODUCTVERSION 0,3,18,0
+FILEFLAGSMASK 0x3f
+FILEFLAGS 0
+FILEOS 0x4
+FILETYPE 0x1
+BEGIN
+	BLOCK "StringFileInfo"
+	BEGIN
+		BLOCK "040904E4"
+		BEGIN
+			VALUE "CompanyName", "_MadMaXoft(o)\0"
+			VALUE "FileDescription", "Knytt Stories Level Composer\0"
+			VALUE "FileVersion", "0.3.18.0\0"
+			VALUE "InternalName", "KSLC.exe\0"
+			VALUE "LegalCopyright", "Made since 2007 by _MadMaXoft(o)\0"
+			VALUE "OriginalFilename", "KSLC.exe\0"
+			VALUE "ProductName", "KSLC\0"
+			VALUE "ProductVersion", "0.3.18.0\0"
+		END
+	END
+	BLOCK "VarFileInfo"
+	BEGIN
+		VALUE "Translation", 0x0409, 1252
+	END
+END
