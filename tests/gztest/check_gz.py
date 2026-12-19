@@ -65,15 +65,22 @@ def zlib_gz(raw, level):
 
 
 def map_from_knytt_bin(path):
-    """Map.bin (gzip data) inside a .knytt.bin container: records "NF" + name + 0 + uint32 size + data"""
+    """Map.bin (gzip data) inside a .knytt.bin container: records "NF" + name + 0 + uint32 size + data.
+    The first record only names the folder of the level, its number is a count of the files that is not reliable
+    and no data follow it (libks, spindlymist's library, reads the container the same way)."""
     data = open(path, "rb").read()
-    i = data.find(b"NFMap.bin\x00")
-    if i < 0:
+    if data[:2] != b"NF":
         return None
-    pos = i + len(b"NFMap.bin\x00")
-    size = struct.unpack("<I", data[pos:pos + 4])[0]
-    blob = data[pos + 4:pos + 4 + size]
-    return blob if blob[:3] == b"\x1f\x8b\x08" else None
+    pos = data.index(b"\0", 2) + 5
+    while pos + 2 <= len(data) and data[pos:pos + 2] == b"NF":
+        end = data.index(b"\0", pos + 2)
+        name = data[pos + 2:end]
+        size = struct.unpack("<I", data[end + 1:end + 5])[0]
+        blob = data[end + 5:end + 5 + size]
+        if name == b"Map.bin":
+            return blob if blob[:3] == b"\x1f\x8b\x08" else None
+        pos = end + 5 + size
+    return None
 
 
 extract_dir = tempfile.mkdtemp(prefix="ksgz_maps_")
