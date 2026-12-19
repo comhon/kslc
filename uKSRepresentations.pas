@@ -385,18 +385,23 @@ end;
 
 
 
-procedure ReadHeader(gzf: gzFile; var XPos, YPos: integer);
+procedure ReadHeader(gzf: gzFile; var XPos, YPos: integer; var Len: Cardinal; var IsRoom: boolean);		// IsRoom: the name is "x<X>y<Y>"; Len: the length of the data that follow
 var
 	a: char;
 	c: integer;
 	poz: integer;
 	cval: integer;
 	cvalneg: boolean;
+	hasdigits: boolean;
+	sawy: boolean;
 	dummy: array[0..3] of AnsiChar;
 begin
 	poz := 0;
 	cval := 0;
 	cvalneg := false;
+	hasdigits := false;
+	sawy := false;
+	IsRoom := true;
 	while (true) do
 	begin
 		c := gzGetc(gzf);
@@ -405,17 +410,22 @@ begin
 			raise Exception.Create('Invalid header, the data end inside a room header');
 		end;
 		a := chr(c);
+		if (poz > 255) then
+		begin
+			raise Exception.Create('Invalid header, the name of the entry is too long');
+		end;
+		if ((poz = 0) and (a <> 'x')) then IsRoom := false;		// some other entry, not a room
 		case a of
 			'x':
 			begin
-				if (poz <> 0) then
-				begin
-					raise Exception.Create('Invalid header, x coord at an unexpected place ("' + IntToStr(poz) + '")');
-				end;
+				if (poz <> 0) then IsRoom := false;		// x coord at an unexpected place
 			end;		// 'x'
 
 			'y':
 			begin
+				if (sawy or not hasdigits) then IsRoom := false;
+				sawy := true;
+				hasdigits := false;
 				if (cvalneg) then
 					XPos := -cval
 				else
@@ -427,22 +437,27 @@ begin
 			'0'..'9':
 			begin
 				cval := cval * 10 + ord(a) - ord('0');
+				hasdigits := true;
 			end;
 
 			'-':
 			begin
+				if (hasdigits or cvalneg) then IsRoom := false;
 				cvalneg := true;
 				cval := 0;
 			end;
 
 			#0:
 			begin
+				if (not sawy or not hasdigits) then IsRoom := false;
 				if (cvalneg) then
 					YPos := -cval
 				else
 					YPos := cval;
 				break;
 			end;		// #0
+		else
+			IsRoom := false;		// not a part of "x<X>y<Y>"
 		end;		// case ReadChar()
 		poz := poz + 1;
 	end;		// while (true)
@@ -451,7 +466,30 @@ begin
 	begin
 		raise Exception.Create('Invalid header, the data end inside a room header');
 	end;
-	// TODO: check whether dummy == CONST_HEADER_UNKNOWNCHUNK
+	// the 4 bytes are the length of the data that follow, uint32 little endian; for a room it is 3006 ($be $0b $00 $00)
+	Len := Cardinal(ord(dummy[0])) or (Cardinal(ord(dummy[1])) shl 8) or (Cardinal(ord(dummy[2])) shl 16) or (Cardinal(ord(dummy[3])) shl 24);
+end;
+
+
+
+
+
+function SkipGzBytes(gzf: gzFile; iCount: Cardinal): boolean;		// reads and drops iCount bytes, false if there are fewer
+var
+	buf: array[0..4095] of byte;
+	n: Cardinal;
+begin
+	Result := false;
+	while (iCount > 0) do
+	begin
+		if (iCount > sizeof(buf)) then
+			n := sizeof(buf)
+		else
+			n := iCount;
+		if (gzRead(gzf, buf, n) <> Integer(n)) then Exit;
+		iCount := iCount - n;
+	end;
+	Result := true;
 end;
 
 
@@ -870,6 +908,8 @@ var
 	gzf: gzFile;
 	rr: TKSRoomRec;
 	xpos, ypos: integer;
+	len, skip: Cardinal;
+	isroom: boolean;
 	msg: string;
 begin
 	if Assigned(Log) then Log.Log(LOG_INFO, 'TKSLevel.LoadTiles()...');
@@ -882,14 +922,35 @@ begin
 	try
 		while (gzEof(gzf) = 0) do
 		begin
-			ReadHeader(gzf, xpos, ypos);
-			if (gzRead(gzf, rr, sizeof(rr)) <> sizeof(rr)) then
+			ReadHeader(gzf, xpos, ypos, len, isroom);
+			if (not isroom or (len < sizeof(rr))) then
 			begin
-				msg := gzErrorMessage(gzf);
-				if (msg = '') then msg := 'the data end inside the room x' + IntToStr(xpos) + 'y' + IntToStr(ypos);
+				// not a room (editors leave such entries behind) or a room that is cut short: skip it by its length
+				if Assigned(Log) then Log.Log(LOG_WARNING, 'TKSLevel.LoadTiles(): skipping an entry of ' + IntToStr(len) + ' bytes that is not a whole room');
+				msg := 'the data end inside an entry that is not a room';
+				skip := len;
+			end
+			else
+			begin
+				if (gzRead(gzf, rr, sizeof(rr)) <> sizeof(rr)) then
+				begin
+					msg := gzErrorMessage(gzf);
+					if (msg = '') then msg := 'the data end inside the room x' + IntToStr(xpos) + 'y' + IntToStr(ypos);
+					raise Exception.Create('Damaged level tile file "' + FileName + '": ' + msg);
+				end;
+				AddRoom(xpos, ypos, @rr);
+				if (len > sizeof(rr)) then
+				begin
+					if Assigned(Log) then Log.Log(LOG_WARNING, 'TKSLevel.LoadTiles(): the room x' + IntToStr(xpos) + 'y' + IntToStr(ypos) + ' has ' + IntToStr(len - sizeof(rr)) + ' extra bytes, ignored');
+				end;
+				msg := 'the data end inside the room x' + IntToStr(xpos) + 'y' + IntToStr(ypos);
+				skip := len - sizeof(rr);
+			end;
+			if (not SkipGzBytes(gzf, skip)) then
+			begin
+				if (gzErrorMessage(gzf) <> '') then msg := gzErrorMessage(gzf);
 				raise Exception.Create('Damaged level tile file "' + FileName + '": ' + msg);
 			end;
-			AddRoom(xpos, ypos, @rr);
 		end;
 		// a file that cannot be unpacked at all looks like an empty one to the loop above
 		msg := gzErrorMessage(gzf);
@@ -1249,7 +1310,7 @@ end;
 
 procedure TKSLevel.SaveTiles();
 const
-	// the 4 bytes that follow the room position, $be $0b $00 $00 (see CONST_HEADER_UNKNOWNCHUNK)
+	// the 4 bytes that follow the room position, $be $0b $00 $00 (see CONST_HEADER_UNKNOWNCHUNK): the length of the room data, 3006
 	HeaderChunk: array[0..3] of Byte = ($BE, $0B, $00, $00);
 var
 	gzf: gzFile;
