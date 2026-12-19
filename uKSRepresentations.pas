@@ -354,24 +354,34 @@ function ParsePosData(data: PChar; var XPos, YPos: integer): integer;		// return
 var
 	i: integer;
 	cval: integer;
+	cvalneg: boolean;
 begin
 	cval := 0;
-	for i := 0 to 10 do
+	cvalneg := false;
+	for i := 0 to 25 do		// "x-2147483648y-2147483648" is 24 chars long
 	begin
 		case data[i] of
 			'0'..'9':
 			begin
 				cval := cval * 10 + ord(data[i]) - ord('0');
 			end;
+			'-': cvalneg := true;
 			'x': ;
 			'y', 'Y':
 			begin
-				XPos := cval;
+				if (cvalneg) then
+					XPos := -cval
+				else
+					XPos := cval;
 				cval := 0;
+				cvalneg := false;
 			end;
 			#0:
 			begin
-				YPos := cval;
+				if (cvalneg) then
+					YPos := -cval
+				else
+					YPos := cval;
 				Result := i;
 				Exit;
 			end;
