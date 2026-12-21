@@ -40,6 +40,8 @@ sheet(50).save(src + '/Tilesets/Tileset5.png'); sheet(70).save(src + '/Tilesets/
 grad(201).save(src + '/Gradients/Gradient1.png'); grad(209).save(src + '/Gradients/Gradient9.png')
 open(src + '/Music/Song1.ogg', 'wb').write(blob(1)); open(src + '/Music/Song2.ogg', 'wb').write(blob(2))
 open(src + '/Ambiance/Ambi3.ogg', 'wb').write(blob(3))
+# files in the source level folder that no room of it uses: new numbers must stay away from them too
+sheet(40).save(src + '/Tilesets/Tileset4.png'); open(src + '/Music/Song3.ogg', 'wb').write(blob(33))
 # target level
 sheet(51).save(tgt + '/Tilesets/Tileset5.png'); sheet(70).save(tgt + '/Tilesets/Tileset6.png')     # 6 == source 7
 sheet(22).save(tgt + '/Tilesets/Tileset2.png')                                                       # overrides stock 2

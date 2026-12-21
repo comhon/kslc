@@ -37,11 +37,14 @@ Added in this repository:
   other, including the assets the rooms refer to. A room only holds *numbers* of its tilesets, gradient,
   music and ambiance, so the merger decides for each asset whether the number already means the same file
   in the target, whether an identical file exists under another number, or whether the file has to be
-  copied and renumbered (`uKSAssetImport.pas`). Not handled: custom object banks.
+  copied and renumbered (`uKSAssetImport.pas`). A new number is the lowest one that is free in both
+  levels. Before anything is copied, the dialog lists the numbers that change and asks for a confirmation
+  (`udlgAssetPlan.pas`); "Back" leaves both levels as they were. Not handled: custom object banks.
 - **Lazarus build** next to the Delphi one; the same `.pas` files compile in both.
 - The picture code (`TKSImage` in `uksgraphic.pas`, `uKSPixMap`) works on plain pixel arrays instead of
   Lazarus's slow `TLazIntfImage`; this also removed the blank or garbled rooms of the first Lazarus port
-  (issue #7).
+  (issue #7). The map view had a problem of its own under Lazarus (gtk2): a 32 bit bitmap is not drawn at
+  all when its width is a multiple of 8, so the map went blank at such window widths.
 - **gzip of `Map.bin` in pure Pascal** (`uKSFlate`, `uKSGz`). The original needed `zlib1.dll`; that DLL is
   still usable with the switch `KS_GZ_DLL`.
 - A `Map.bin` loader that follows the length of every entry, and `World.ini` room sections with
@@ -78,7 +81,9 @@ for example `--pcp=<dir>`), `xvfb`, and Python 3 with numpy and Pillow.
 | `tests/gztest/run.sh [levels]` | the gzip code against Python's zlib, on real levels when a folder with `*.gz` Map.bin files or `*.knytt.bin` levels is given |
 | `tests/maprt/run.sh [levels]` | loading and saving of `Map.bin`: damaged and foreign entries, negative positions, `World.ini` sections; real levels must come back byte for byte |
 | `tests/rendercheck/run.sh` | the room view against pictures computed independently |
-| `tests/mergecheck/run.sh` | merging with asset import, saving, reloading, and refusing broken files |
+| `tests/mergecheck/run.sh` | merging with asset import, saving, reloading, and refusing broken files; which numbers the importer picks and reports |
+| `tests/mergecheck/real_levels.sh <KS folder> <level to merge in> <level to merge into>` | the same on copies of two real levels: every merged room must render like in its own level |
+| `tests/mergegui/run.sh [work folder] [confirm \| back \| noimport]` | the real `KSLCMerge` under Xvfb: level list, merge dialog with both maps, the question about changed numbers, saving; screenshots of every window are kept |
 | `cd tests && fpc -Mdelphi -O2 -dKS_CHECKS -Fu.. -Fi.. KSPixMapTest.pas` and run it | the pixel buffer |
 
 The levels of other authors are not stored in the repository; give the scripts a folder of your own.
