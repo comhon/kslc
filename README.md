@@ -13,6 +13,8 @@ This repository continues from that code: the history starts with an import of 0
 The Delphi build (Delphi 6 and newer, Windows) has been prepared, but **nobody has compiled it with a
 Delphi compiler yet**; see [BUILD-DELPHI.md](BUILD-DELPHI.md). Please report what breaks.
 
+Plans for an Android version (analysis, options, roadmap; no code yet) are in [docs/android](docs/android/README.md).
+
 ## What it does
 
 From the original program (see the page of xoft above):

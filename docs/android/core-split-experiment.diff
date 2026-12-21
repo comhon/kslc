@@ -1,0 +1,146 @@
+--- a/uKSImageIO.pas
++++ b/uKSImageIO.pas
+@@ -25,7 +25,7 @@
+ uses
+   Classes, SysUtils,
+ {$IFDEF KS_FPC}
+-  Graphics, GraphType, FPImage, FPReadPNG,
++  {$IFNDEF KS_NOGUI}Graphics, GraphType,{$ENDIF} FPImage, FPReadPNG,
+ {$ELSE}
+   {$IFDEF KS_FMX}
+   FMX.Graphics, System.UITypes,
+@@ -54,10 +54,14 @@
+ 
+ { Copies the pixmap into Bmp (resizing it). The alpha byte is ignored - compose onto an
+   opaque background before calling this. }
++{$IFNDEF KS_NOGUI}
+ procedure KSPixMapToBitmap(Src: TKSPixMap; Bmp: TBitmap);
++{$ENDIF}
+ 
+ { TBitmap.SetSize exists in Free Pascal and in Delphi 2009+, not in Delphi 7. }
++{$IFNDEF KS_NOGUI}
+ procedure KSBitmapSetSize(Bmp: TBitmap; AWidth, AHeight: Integer);
++{$ENDIF}
+ 
+ implementation
+ 
+@@ -122,6 +126,7 @@
+   end;
+ end;
+ 
++{$IFNDEF KS_NOGUI}
+ procedure KSPixMapToBitmap(Src: TKSPixMap; Bmp: TBitmap);
+ var
+   raw: TRawImage;
+@@ -138,6 +143,7 @@
+   raw.DataSize := Src.Width * Src.Height * SizeOf(TKSPixel);
+   Bmp.LoadFromRawImage(raw, False);     // False: the bitmap makes its own copy
+ end;
++{$ENDIF}
+ 
+ {$ELSE}
+ {$IFDEF KS_FMX}
+@@ -243,6 +249,7 @@
+ {$ENDIF}
+ {$ENDIF}
+ 
++{$IFNDEF KS_NOGUI}
+ procedure KSBitmapSetSize(Bmp: TBitmap; AWidth, AHeight: Integer);
+ begin
+ {$IFDEF KS_VCL}
+@@ -252,5 +259,6 @@
+   Bmp.SetSize(AWidth, AHeight);
+ {$ENDIF}
+ end;
++{$ENDIF}
+ 
+ end.
+--- a/uksgraphic.pas
++++ b/uksgraphic.pas
+@@ -16,7 +16,7 @@
+ interface
+ 
+ uses
+-  Classes, SysUtils, Graphics, uKSPixMap, uKSImageIO;
++  Classes, SysUtils, {$IFNDEF KS_NOGUI}Graphics,{$ENDIF} uKSPixMap, uKSImageIO;
+ 
+ type
+   { How the colours of a PNG are interpreted when loading:
+@@ -29,7 +29,7 @@
+   TKSImage = class
+   private
+     FPix: TKSPixMap;
+-    FCache: TBitmap;        // screen copy for Draw(), rebuilt when Pix or the back colour changed
++    {$IFNDEF KS_NOGUI}FCache: TBitmap;{$ENDIF}        // screen copy for Draw(), rebuilt when Pix or the back colour changed
+     FCacheBack: LongWord;   // RGB the cache was composed on
+     FCacheValid: Boolean;
+     function  GetWidth: Integer;
+@@ -52,9 +52,9 @@
+ 
+     { Draws the image onto the canvas, composed over the canvas' current Brush.Color
+       (every caller fills the area with that colour just before). }
+-    procedure Draw(ACanvas: TCanvas; XPos, YPos: Integer);
++    {$IFNDEF KS_NOGUI}procedure Draw(ACanvas: TCanvas; XPos, YPos: Integer);{$ENDIF}
+     { Same, with an explicit background colour (a TColor, system colours are resolved). }
+-    procedure DrawOver(ACanvas: TCanvas; XPos, YPos: Integer; ABack: TColor);
++    {$IFNDEF KS_NOGUI}procedure DrawOver(ACanvas: TCanvas; XPos, YPos: Integer; ABack: TColor);{$ENDIF}
+ 
+     property Pix: TKSPixMap read FPix;
+     property Width: Integer read GetWidth;
+@@ -63,10 +63,13 @@
+   end;
+ 
+ { TColor -> opaque $FFRRGGBB (system colours resolved). }
++{$IFNDEF KS_NOGUI}
+ function KSColorToPixel(AColor: TColor): TKSPixel;
++{$ENDIF}
+ 
+ implementation
+ 
++{$IFNDEF KS_NOGUI}
+ function KSColorToPixel(AColor: TColor): TKSPixel;
+ var
+   c: LongWord;
+@@ -74,6 +77,7 @@
+   c := LongWord(ColorToRGB(AColor));
+   Result := KSMakePixel(255, Byte(c), Byte(c shr 8), Byte(c shr 16));
+ end;
++{$ENDIF}
+ 
+ { TKSImage }
+ 
+@@ -91,7 +95,7 @@
+ 
+ destructor TKSImage.Destroy;
+ begin
+-  FCache.Free;
++  {$IFNDEF KS_NOGUI}FCache.Free;{$ENDIF}
+   FPix.Free;
+   inherited Destroy;
+ end;
+@@ -153,6 +157,7 @@
+   FCacheValid := False;
+ end;
+ 
++{$IFNDEF KS_NOGUI}
+ procedure TKSImage.Draw(ACanvas: TCanvas; XPos, YPos: Integer);
+ begin
+   DrawOver(ACanvas, XPos, YPos, ACanvas.Brush.Color);
+@@ -182,4 +187,6 @@
+   ACanvas.Draw(XPos, YPos, FCache);
+ end;
+ 
++{$ENDIF}
++
+ end.
+--- a/uKSRepresentations.pas
++++ b/uKSRepresentations.pas
+@@ -12,7 +12,7 @@
+ uses
+ 	Classes,
+ 	SysUtils,
+-	Graphics,
++	{$IFNDEF KS_NOGUI}Graphics,{$ENDIF}
+ 	uMultiEvent,
+ 	uKSObjects,
+ 	uKSObjPass,
