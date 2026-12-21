@@ -299,7 +299,9 @@ begin
 	try
 		bmp.Width := Wid;
 		bmp.Height := Hei;
-		bmp.PixelFormat := pf32bit;
+{$IFNDEF KS_LCL}
+		bmp.PixelFormat := pf32bit;		// not under the LCL: there (gtk2) such a bitmap is not drawn at all when its width is a multiple of 8
+{$ENDIF}
 		bmp.Canvas.Brush.Color := $87663a;
 		bmp.Canvas.Brush.Style := bsSolid;
 		bmp.Canvas.Pen.Color := $705530;
