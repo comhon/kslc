@@ -17,9 +17,12 @@ unit uKSAssetImport;
     keep   the number means the same thing in the target (same stock file, or identical custom file)
     reuse  the target already has an identical file under another number
     copy   the file is copied into the target level folder, under the same number when that is
-           free, otherwise under the lowest free one; the copied rooms get the new number
-  Nothing on disk changes until Commit(); until then the plan is only in memory (Report).
-  Order of use:   Plan(rooms)  ->  RemapRoomData() for every copied room  ->  Commit() when saving.
+           free there, otherwise under the lowest number that is free in BOTH levels (no room of either
+           level uses it, no level folder has a file under it); the copied rooms get the new number
+  Nothing on disk changes until Commit(); until then the plan is only in memory (Report). The assets
+  whose number changes are listed in Changes, so that the user can confirm them before anything is copied.
+  Order of use:   Plan(rooms)  ->  [ask the user, when ChangeCount > 0]  ->  RemapRoomData() for every
+                  copied room  ->  Commit() when saving.
 
   Not handled (reported as a warning): custom object banks, and assets that are named only inside
   event parameters.
@@ -39,6 +42,7 @@ uses
 
 type
 	TKSAssetKind = (akTileset, akGradient, akMusic, akAmbiance);
+	TKSAssetFlags = array[TKSAssetKind, 0..255] of boolean;
 
 	EKSAssetImport = class(Exception);
 
@@ -56,14 +60,18 @@ type
 		fKSDir: string;
 		fReport: TStringList;
 		fMap: array[TKSAssetKind, 0..255] of integer;		// source number -> target number, -1 = not referenced
-		fSrcUsed: array[TKSAssetKind, 0..255] of boolean;
-		fTgtUsed: array[TKSAssetKind, 0..255] of boolean;
-		fReserved: array[TKSAssetKind, 0..255] of boolean;
+		fSrcUsed: TKSAssetFlags;		// used by the rooms that are going to be copied
+		fSrcAll: TKSAssetFlags;		// used by ANY room of the source level
+		fTgtUsed: TKSAssetFlags;
+		fReserved: TKSAssetFlags;
+		fChanges: TStringList;		// assets that get another number in the copied rooms
 		fPending: array of TKSPendingCopy;
 		fPlanned: boolean;
 
 		function  GetIsIdentity(): boolean;
 		function  GetPendingCount(): integer;
+		function  GetChangeCount(): integer;
+		procedure MarkLevel(iLevel: TKSLevel; var oFlags: TKSAssetFlags);
 		procedure CollectSource(iRooms: TList);
 		procedure CollectTarget();
 		procedure Resolve(iKind: TKSAssetKind; iNumber: integer);
@@ -71,6 +79,7 @@ type
 		function  AllocateNumber(iKind: TKSAssetKind): integer;
 		procedure AddCopy(iKind: TKSAssetKind; const iSrcFile: string; iDstNumber: integer);
 		procedure Note(const iMsg: string);
+		procedure NoteChange(const iMsg: string);
 	public
 		constructor Create(iSource, iTarget: TKSLevel; const iKSDir: string = '');
 		destructor Destroy(); override;
@@ -85,6 +94,10 @@ type
 		function  Commit(): integer;
 
 		property Report: TStringList read fReport;
+		{ One line per asset of the copied rooms that gets another number ("Tileset 5 -> 12: why"). Filled by
+		  Plan(); when it is not empty, the user should be asked before the rooms are copied. }
+		property Changes: TStringList read fChanges;
+		property ChangeCount: integer read GetChangeCount;
 		property IsIdentity: boolean read GetIsIdentity;		// nothing needs to change
 		property PendingCount: integer read GetPendingCount;
 		property Planned: boolean read fPlanned;
@@ -214,12 +227,14 @@ begin
 		fKSDir := iKSDir;
 	end;
 	fReport := TStringList.Create();
+	fChanges := TStringList.Create();
 	for k := Low(TKSAssetKind) to High(TKSAssetKind) do
 	begin
 		for i := 0 to 255 do
 		begin
 			fMap[k, i] := -1;
 			fSrcUsed[k, i] := false;
+			fSrcAll[k, i] := false;
 			fTgtUsed[k, i] := false;
 			fReserved[k, i] := false;
 		end;
@@ -232,6 +247,7 @@ end;
 
 destructor TKSAssetImporter.Destroy();
 begin
+	fChanges.Free();
 	fReport.Free();
 	inherited Destroy();
 end;
@@ -272,9 +288,28 @@ end;
 
 
 
+function TKSAssetImporter.GetChangeCount(): integer;
+begin
+	Result := fChanges.Count;
+end;
+
+
+
+
+
 procedure TKSAssetImporter.Note(const iMsg: string);
 begin
 	fReport.Add(iMsg);
+end;
+
+
+
+
+
+procedure TKSAssetImporter.NoteChange(const iMsg: string);
+begin
+	fReport.Add(iMsg);
+	fChanges.Add(iMsg);
 end;
 
 
@@ -325,22 +360,34 @@ end;
 
 
 
-procedure TKSAssetImporter.CollectTarget();
+procedure TKSAssetImporter.MarkLevel(iLevel: TKSLevel; var oFlags: TKSAssetFlags);
 var
 	i: integer;
 	r: TKSRoom;
 begin
-	// numbers the target's own rooms rely on; these must keep their meaning
-	for i := 0 to fTarget.NumRooms - 1 do
+	for i := 0 to iLevel.NumRooms - 1 do
 	begin
-		r := fTarget.Room[i];
-		fTgtUsed[akTileset, r.Data.TilesetA] := true;
-		fTgtUsed[akTileset, r.Data.TilesetB] := true;
-		fTgtUsed[akGradient, r.Data.Background] := true;
-		if (r.Data.Music <> 0) then fTgtUsed[akMusic, r.Data.Music] := true;
-		if (r.Data.AtmosA <> 0) then fTgtUsed[akAmbiance, r.Data.AtmosA] := true;
-		if (r.Data.AtmosB <> 0) then fTgtUsed[akAmbiance, r.Data.AtmosB] := true;
+		r := iLevel.Room[i];
+		oFlags[akTileset, r.Data.TilesetA] := true;
+		oFlags[akTileset, r.Data.TilesetB] := true;
+		oFlags[akGradient, r.Data.Background] := true;
+		if (r.Data.Music <> 0) then oFlags[akMusic, r.Data.Music] := true;
+		if (r.Data.AtmosA <> 0) then oFlags[akAmbiance, r.Data.AtmosA] := true;
+		if (r.Data.AtmosB <> 0) then oFlags[akAmbiance, r.Data.AtmosB] := true;
 	end;
+end;
+
+
+
+
+
+procedure TKSAssetImporter.CollectTarget();
+begin
+	// numbers the target's own rooms rely on; these must keep their meaning
+	MarkLevel(fTarget, fTgtUsed);
+	// numbers the source level uses anywhere: a new number avoids them too, so that rooms merged later
+	// from the same source keep meaning what they meant
+	MarkLevel(fSource, fSrcAll);
 end;
 
 
@@ -371,16 +418,23 @@ end;
 function TKSAssetImporter.AllocateNumber(iKind: TKSAssetKind): integer;
 var
 	pass, m: integer;
+	strict, allowStock: boolean;
 begin
-	// 0 is never a custom number (for music and ambiance it means "none")
-	for pass := 0 to 1 do
+	// 0 is never a custom number (for music and ambiance it means "none").
+	// Passes 0 and 1: a number that is free in BOTH levels (no room of the source or the target uses it, no
+	// level folder has a file under it). Passes 2 and 3 only when there is none: free in the target, and not
+	// used by the rooms that are copied. In each pair the first choice is a number that is not a stock asset
+	// either, the second one shadows an unused stock asset.
+	for pass := 0 to 3 do
 	begin
+		strict := (pass < 2);
+		allowStock := Odd(pass);
 		for m := 1 to 255 do
 		begin
 			if (fSrcUsed[iKind, m] or fTgtUsed[iKind, m] or fReserved[iKind, m]) then continue;
 			if FileExists(KSLevelAssetFile(fTarget, iKind, m)) then continue;
-			// first choice: a number that is not a stock asset either; second choice: shadow an unused stock one
-			if ((pass = 0) and FileExists(KSStockAssetFile(fKSDir, iKind, m))) then continue;
+			if (strict and (fSrcAll[iKind, m] or FileExists(KSLevelAssetFile(fSource, iKind, m)))) then continue;
+			if (not(allowStock) and FileExists(KSStockAssetFile(fKSDir, iKind, m))) then continue;
 			Result := m;
 			Exit;
 		end;
@@ -456,7 +510,7 @@ begin
 	if (m >= 0) then
 	begin
 		fMap[iKind, iNumber] := m;
-		Note(name + ': the target already has an identical file as ' + IntToStr(m) + ', reused.');
+		NoteChange(name + ' -> ' + IntToStr(m) + ': the target already has an identical file as ' + IntToStr(m) + ', reused.');
 		Exit;
 	end;
 
@@ -474,13 +528,25 @@ begin
 	m := AllocateNumber(iKind);
 	fMap[iKind, iNumber] := m;
 	AddCopy(iKind, srcFile, m);
-	if (srcIsCustom) then
+	if not(srcIsCustom) then
 	begin
-		Note(name + ': differs from the target''s number ' + IntToStr(iNumber) + ', copied as ' + IntToStr(m) + '.');
+		NoteChange(name + ' -> ' + IntToStr(m) + ': stock asset, but the target overrides ' + IntToStr(iNumber) +
+			' with its own file; the stock file is copied as ' + IntToStr(m) + '.');
+	end
+	else if (tgtHasOwn) then
+	begin
+		NoteChange(name + ' -> ' + IntToStr(m) + ': the target has a different file under ' + IntToStr(iNumber) +
+			'; the source file is copied as ' + IntToStr(m) + '.');
+	end
+	else if (fTgtUsed[iKind, iNumber]) then
+	begin
+		NoteChange(name + ' -> ' + IntToStr(m) + ': rooms of the target use the stock ' + LowerCase(KSAssetKindName(iKind)) +
+			' ' + IntToStr(iNumber) + '; the source file is copied as ' + IntToStr(m) + '.');
 	end
 	else
 	begin
-		Note(name + ': stock asset, but the target overrides ' + IntToStr(iNumber) + ' with its own file; stock file copied as ' + IntToStr(m) + '.');
+		NoteChange(name + ' -> ' + IntToStr(m) + ': ' + IntToStr(iNumber) + ' is taken by another file copied in this merge; ' +
+			'the source file is copied as ' + IntToStr(m) + '.');
 	end;
 end;
 
@@ -494,6 +560,7 @@ var
 	i: integer;
 begin
 	fReport.Clear();
+	fChanges.Clear();
 	SetLength(fPending, 0);
 	for k := Low(TKSAssetKind) to High(TKSAssetKind) do
 	begin
@@ -501,6 +568,7 @@ begin
 		begin
 			fMap[k, i] := -1;
 			fSrcUsed[k, i] := false;
+			fSrcAll[k, i] := false;
 			fTgtUsed[k, i] := false;
 			fReserved[k, i] := false;
 		end;

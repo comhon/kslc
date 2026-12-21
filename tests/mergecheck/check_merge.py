@@ -47,6 +47,20 @@ check(T(1001, 1000)['music'] not in (0, 2), 'music 2 clashes with the target 2 -
 check(T(1000, 1000)['ambA'] == 4 and T(1000, 1000)['ambB'] == 0, 'ambiance 3 equals the target 4 -> reused; 0 stays "none"')
 check(T(1000, 1001)['music'] == 0, 'music 0 stays "none"')
 
+# 3b. the new numbers are the lowest ones that are free in BOTH levels: not used by any room of either level, no
+#     file under them in either level folder (the source has unused files Tileset4.png and Song3.ogg)
+check(T(1001, 1000)['B'] == 8, 'stock tileset 2 (overridden in the target) -> 8: 4 has a file in the source, 5 and 7 are used (got %d)' % T(1001, 1000)['B'])
+check(T(1000, 1000)['A'] == 9, 'tileset 5 -> 9, the next one after 8 (got %d)' % T(1000, 1000)['A'])
+check(T(1000, 1000)['bg'] == 4, 'gradient 1 -> 4, the first number that is not a stock gradient (got %d)' % T(1000, 1000)['bg'])
+check(T(1001, 1000)['music'] == 4, 'music 2 -> 4: 1 is used by a source room, 3 has a file in the source (got %d)' % T(1001, 1000)['music'])
+# 3c. planning alone: the user is asked about exactly the numbers that change, and nothing is touched
+plan = dict((l.split()[1], l) for l in lines if re.match(r'plan \d+ changes', l))
+check(plan['0'].split()[3:] == ['3', 'pending', '3', 'targetrooms', '2'], 'plan of room (1001,1000): 3 changes, 3 files, target unchanged (%s)' % plan['0'])
+ch = [l for l in lines if l.startswith('plan 0 change ')]
+check(any('Tileset 7 -> 6:' in l for l in ch) and any('Tileset 2 -> 8:' in l for l in ch) and any('Music 2 -> 4:' in l for l in ch),
+      'plan of room (1001,1000) lists Tileset 7 -> 6, Tileset 2 -> 8 and Music 2 -> 4')
+check(plan['1'].split()[3:] == ['0', 'pending', '0', 'targetrooms', '2'], 'plan of room (1000,1001): nothing changes, nothing to ask (%s)' % plan['1'])
+
 # 4. files
 ksdata = root + '/KS/Data'; tgt = root + '/tgt'; src = root + '/src'
 def f(kind, n): return {'T': 'Tilesets/Tileset%d.png', 'G': 'Gradients/Gradient%d.png', 'M': 'Music/Song%d.ogg', 'A': 'Ambiance/Ambi%d.ogg'}[kind] % n
