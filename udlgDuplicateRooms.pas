@@ -18,6 +18,7 @@ uses
 	StdCtrls,
 	uKSRepresentations,
 	uKSAssetImport,
+	udlgAssetPlan,
 	uRoomDuplicator,
 	uKSMapView, uKSRoomView, udlgRoomView;
 
@@ -271,13 +272,25 @@ begin
 	end;
 
 	try
+		if (AssetsImported) then
+		begin
+			// Look at the assets first; this changes nothing. When numbers have to change, the user confirms it,
+			// and can go back (to switch "Import assets" off, or to choose another offset or other rooms).
+			Duplicator.PlanAssets();
+			if ((AssetImporter.ChangeCount > 0) and not(KSConfirmAssetPlan(AssetImporter))) then
+			begin
+				AssetsImported := false;
+				Duplicator.AssetImporter := nil;
+				Exit;
+			end;
+		end;
 		Duplicator.Duplicate(OffsetX, OffsetY, Settings);
 	except
 		on e: Exception do
 		begin
 			// nothing has been changed, the dialog stays open so that the offset can be corrected
 			AssetsImported := false;
-			MessageDlg('The rooms were not copied', e.Message, mtError, [mbOK], 0);
+			MessageDlg('The rooms were not copied: ' + e.Message, mtError, [mbOK], 0);
 			Exit;
 		end;
 	end;

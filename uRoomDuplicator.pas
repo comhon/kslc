@@ -49,11 +49,16 @@ type
 		constructor Create(iSourceLevel: TKSLevel; iTargetLevel: TKSLevel; iSelection: TList; iSelectionOnly: boolean); overload;
 
 		procedure Duplicate(iOffsetX, iOffsetY: integer; iSettings: TRoomDuplicatorSettings);		// copies the level, room by room
+		{ Works out the assets of the rooms that Duplicate() would copy (AssetImporter.Plan), without changing
+		  anything. Afterwards AssetImporter.Changes tells which asset numbers would change, so that the user can
+		  be asked. Does nothing when there is no AssetImporter or Source = Target. Raises when no number is free. }
+		procedure PlanAssets();
 		function  Check    (iOffsetX, iOffsetY: integer): boolean;		// returns true if offset is ok for copying
 		procedure Guess    (var oOffsetX, oOffsetY: integer);
 		procedure ApplySettings(iDstRoom, iSrcRoom: TKSRoom; iSettings: TRoomDuplicatorSettings);
 
 	protected
+		function CollectRooms(): TList;		// the rooms that are going to be copied; the caller frees the list
 		function IsRoomInSrc(iRoomX, iRoomY: integer): boolean; overload;
 		function IsRoomInSrc(iRoom: TKSRoom): boolean; overload;
 		procedure ApplySettingsWarps(iSrcRoom, iDstRoom: TKSRoom; iSettings: TRoomDuplicatorSettings);
@@ -177,30 +182,56 @@ end;
 
 
 
+function TRoomDuplicator.CollectRooms(): TList;
+var
+	i: integer;
+begin
+	Result := TList.Create();
+	if (SelectionOnly) then
+	begin
+		for i := 0 to Selection.Count - 1 do
+		begin
+			Result.Add(Selection[i]);
+		end;
+	end
+	else
+	begin
+		for i := 0 to Source.NumRooms - 1 do
+		begin
+			Result.Add(Source.Room[i]);
+		end;
+	end;
+end;
+
+
+
+
+
+procedure TRoomDuplicator.PlanAssets();
+var
+	rooms: TList;
+begin
+	if not(Assigned(AssetImporter) and (Source <> Target)) then Exit;
+	rooms := CollectRooms();
+	try
+		AssetImporter.Plan(rooms);
+	finally
+		rooms.Free();
+	end;
+end;
+
+
+
+
+
 procedure TRoomDuplicator.Duplicate(iOffsetX, iOffsetY: integer; iSettings: TRoomDuplicatorSettings);
 var
 	i: integer;
 	rs,rt: TKSRoom;
 	rooms: TList;
 begin
-	rooms := TList.Create();
+	rooms := CollectRooms();		// the rooms that are going to be copied
 	try
-		// the rooms that are going to be copied:
-		if (SelectionOnly) then
-		begin
-			for i := 0 to Selection.Count - 1 do
-			begin
-				rooms.Add(Selection[i]);
-			end;
-		end
-		else
-		begin
-			for i := 0 to Source.NumRooms - 1 do
-			begin
-				rooms.Add(Source.Room[i]);
-			end;
-		end;
-
 		// Two rooms on the same coordinates would corrupt the level; the dialog only warns about it,
 		// so refuse here, before anything has been changed:
 		if not(Check(iOffsetX, iOffsetY)) then
