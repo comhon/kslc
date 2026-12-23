@@ -4,7 +4,7 @@ object dlgAbout: TdlgAbout
   BorderIcons = [biSystemMenu]
   BorderStyle = bsSingle
   Caption = 'About KSLC'
-  ClientHeight = 389
+  ClientHeight = 409
   ClientWidth = 409
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -15,7 +15,7 @@ object dlgAbout: TdlgAbout
   OldCreateOrder = False
   DesignSize = (
     409
-    389)
+    409)
   PixelsPerInch = 96
   TextHeight = 13
   object Label1: TLabel
@@ -56,56 +56,56 @@ object dlgAbout: TdlgAbout
   end
   object Label5: TLabel
     Left = 20
-    Top = 125
+    Top = 145
     Width = 169
     Height = 13
     Caption = 'The program is licensed under GPL:'
   end
   object Label6: TLabel
     Left = 36
-    Top = 145
+    Top = 165
     Width = 104
     Height = 13
     Caption = 'You can use it for free'
   end
   object Label7: TLabel
     Left = 36
-    Top = 165
+    Top = 185
     Width = 121
     Height = 13
     Caption = 'You can give it to anyone'
   end
   object Label8: TLabel
     Left = 36
-    Top = 185
+    Top = 205
     Width = 116
     Height = 13
     Caption = 'You can get the sources'
   end
   object Label9: TLabel
     Left = 4
-    Top = 208
+    Top = 228
     Width = 80
     Height = 13
     Caption = 'Big thanks go to:'
   end
   object Label10: TLabel
     Left = 20
-    Top = 228
+    Top = 248
     Width = 198
     Height = 13
     Caption = 'Nifflas for creating such a wonderful game'
   end
   object Label11: TLabel
     Left = 20
-    Top = 248
+    Top = 268
     Width = 144
     Height = 13
     Caption = 'All the level and media authors'
   end
   object Label12: TLabel
     Left = 20
-    Top = 268
+    Top = 288
     Width = 196
     Height = 13
     Caption = 'Girl from mars for the Level-o-Metric tileset'
@@ -119,14 +119,14 @@ object dlgAbout: TdlgAbout
   end
   object Label14: TLabel
     Left = 20
-    Top = 288
+    Top = 308
     Width = 308
     Height = 13
     Caption = 'All the people in the forum who helped with bugs and suggestions'
   end
   object tlGoToKS: TButton
     Left = 4
-    Top = 312
+    Top = 332
     Width = 401
     Height = 25
     Anchors = [akLeft, akRight, akBottom]
@@ -136,7 +136,7 @@ object dlgAbout: TdlgAbout
   end
   object tlGoToSF: TButton
     Left = 4
-    Top = 336
+    Top = 356
     Width = 401
     Height = 25
     Anchors = [akLeft, akRight, akBottom]
@@ -146,7 +146,7 @@ object dlgAbout: TdlgAbout
   end
   object tlGoToKSLC: TButton
     Left = 4
-    Top = 360
+    Top = 380
     Width = 401
     Height = 25
     Anchors = [akLeft, akRight, akBottom]
@@ -161,5 +161,12 @@ object dlgAbout: TdlgAbout
     Width = 234
     Caption = 'Source code was migrated to Lazarus by Comhon'
     ParentColor = False
+  end
+  object Label16: TLabel
+    Left = 20
+    Top = 124
+    Width = 330
+    Height = 13
+    Caption = 'Lazarus port and level merger made with Claude (Anthropic)'
   end
 end

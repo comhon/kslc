@@ -20,6 +20,12 @@ usage:
     lfm2dfm.py --check         compare each .lfm with its .dfm, exit code 1 when they differ
                                (positions, sizes and the properties only one of them has are not compared;
                                the controls, their classes, event handlers and all other values are)
+    lfm2dfm.py --sync          after editing a form in Lazarus: bring the existing .dfm up to date with the .lfm
+                               and run --check. Changed values and event handlers are copied, controls that are
+                               new in the .lfm are added (with their position), controls that are gone from the
+                               .lfm are removed. The positions and sizes of the controls that exist in both stay
+                               as they are, and so do the form size and the properties only the .dfm has.
+                               Forms that have no .dfm yet get one. Nothing is changed when everything agrees.
     lfm2dfm.py file.lfm ...    limit the above to the given files
 """
 import glob
@@ -94,6 +100,8 @@ class Obj(object):
         self.name, self.cls, self.parent = name, cls, parent
         self.props = {}
         self.children = []
+        self.start = self.end = self.ins = 0   # line of the header, of the closing end, and after the last property
+        self.props_pos = {}                    # property -> (first line, last line)
 
     def path(self):
         if self.parent is None or self.parent.parent is None:
@@ -111,14 +119,17 @@ def parse_form(lines):
         m = HEADER.match(s)
         if m:
             o = Obj(m.group(2), m.group(3) or "", cur)
+            o.start, o.ins = i, i + 1
             cur.children.append(o)
             cur = o
         elif s == "end":
             if cur.parent is not None:
+                cur.end = i
                 cur = cur.parent
         else:
             m = PROPERTY.match(s)
             if m and cur is not root:
+                first = i
                 vals = [m.group(2)]
                 if vals[0].startswith("("):
                     closing = lambda v: v.rstrip().endswith(")")
@@ -132,6 +143,8 @@ def parse_form(lines):
                     i += 1
                     vals.append(lines[i].strip())
                 cur.props[m.group(1)] = " ".join(vals)
+                cur.props_pos[m.group(1)] = (first, i)
+                cur.ins = i + 1
         i += 1
     return root
 
@@ -231,9 +244,108 @@ def compare(lfm_path, dfm_path):
     return out
 
 
+def read_form_lines(path, encoding):
+    with open(path, "rb") as f:
+        text = f.read().decode(encoding)
+    lines = text.replace("\r", "").split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines, walk(parse_form(lines), {})
+
+
+def convert_lines(lines):
+    """the lines of the .lfm as they are written in a .dfm"""
+    out = []
+    for line in lines:
+        if DROP.match(line):
+            continue
+        out.append(escape_non_ascii(CHARSET.sub(r"\1Font.Charset\2", line)))
+    return out
+
+
+def reindent(lines, shift):
+    if shift > 0:
+        return [" " * shift + x for x in lines]
+    return [x[min(-shift, len(x) - len(x.lstrip())):] for x in lines] if shift < 0 else lines
+
+
+def indent_of(line):
+    return len(line) - len(line.lstrip())
+
+
+def sync(lfm_path, dfm_path):
+    """brings the text of the .dfm up to date with the .lfm, as compare() sees it; returns what was done"""
+    lfm_lines, lfm = read_form_lines(lfm_path, "utf-8")
+    dfm_lines, dfm = read_form_lines(dfm_path, "latin-1")
+    edits = []    # (first line, line after the last replaced one, new lines, sequence number)
+    done = []
+    gone = []     # paths whose whole subtree is added or removed
+
+    def inside(p):
+        return any(p == g or p.startswith(g + "/") for g in gone)
+
+    def add(first, after, lines):
+        edits.append((first, after, lines, len(edits)))
+
+    def property_lines(a, b, k):
+        shift = indent_of(dfm_lines[b.start]) - indent_of(lfm_lines[a.start])
+        first, last = a.props_pos[k]
+        return convert_lines(reindent(lfm_lines[first:last + 1], shift))
+
+    for p in sorted(set(lfm) & set(dfm)):
+        if inside(p):
+            continue
+        a, b = lfm[p], dfm[p]
+        if CLASS_ALIAS.get(b.cls, b.cls) != CLASS_ALIAS.get(a.cls, a.cls):
+            line = dfm_lines[b.start]
+            add(b.start, b.start + 1, [line[:indent_of(line)] + "object %s: %s" % (b.name, a.cls)])
+            done.append("%s: class %s -> %s" % (p, b.cls, a.cls))
+        for k in a.props:
+            if LAYOUT.match(k) or IDE_ONLY.match(k):
+                continue
+            if k in b.props:
+                if value(a.props[k]) != value(b.props[k]):
+                    first, last = b.props_pos[k]
+                    add(first, last + 1, property_lines(a, b, k))
+                    done.append("%s.%s changed" % (p, k))
+            elif k.startswith("On"):
+                add(b.ins, b.ins, property_lines(a, b, k))
+                done.append("%s.%s added" % (p, k))
+        for k in b.props:
+            if k.startswith("On") and k not in a.props:
+                first, last = b.props_pos[k]
+                add(first, last + 1, [])
+                done.append("%s.%s removed" % (p, k))
+        # controls that are new in the .lfm, in the order of the .lfm, at the end of the parent
+        for c in a.children:
+            cp = p + "/" + c.name
+            if cp not in dfm:
+                shift = indent_of(dfm_lines[b.start]) - indent_of(lfm_lines[a.start])
+                add(b.end, b.end, convert_lines(reindent(lfm_lines[c.start:c.end + 1], shift)))
+                gone.append(cp)
+                done.append("%s added" % cp)
+
+    for p in sorted(set(dfm) - set(lfm)):
+        if inside(p) or "/" not in p:
+            continue
+        add(dfm[p].start, dfm[p].end + 1, [])
+        gone.append(p)
+        done.append("%s removed" % p)
+
+    # from the end of the file to the start, so that the line numbers stay valid; edits at the same
+    # place keep their order (the later one is put in first, the earlier one before it)
+    for first, after, lines, _ in sorted(edits, key=lambda e: (e[0], e[3]), reverse=True):
+        dfm_lines[first:after] = lines
+    if edits:
+        with open(dfm_path, "wb") as f:
+            f.write(("\r\n".join(dfm_lines) + "\r\n").encode("latin-1"))
+    return done
+
+
 def main(argv):
     check = "--check" in argv
     force = "--force" in argv
+    do_sync = "--sync" in argv
     files = [a for a in argv if not a.startswith("--")]
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)
@@ -252,6 +364,13 @@ def main(argv):
             for d in diff:
                 print(name + ":", d)
             bad += len(diff)
+        elif os.path.exists(dfm) and do_sync and not force:
+            for what in sync(lfm, dfm):
+                print(name + ":", what)
+            diff = compare(lfm, dfm)
+            for d in diff:
+                print(name + ": still different:", d)
+            bad += len(diff)
         elif os.path.exists(dfm) and not force:
             print("kept", name)
         else:
@@ -260,7 +379,7 @@ def main(argv):
             with open(dfm, "wb") as f:
                 f.write(convert(text).encode("latin-1"))
             print("wrote", name)
-    if check and not bad:
+    if (check or do_sync) and not bad:
         print("the .lfm and .dfm files agree")
     return 1 if bad else 0
 
