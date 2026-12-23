@@ -70,7 +70,7 @@ yet and keeps it in `KSLC.ini` next to the program; the merger has a field for i
 ### Delphi
 
 Delphi 6 and newer, Windows: [BUILD-DELPHI.md](BUILD-DELPHI.md). The project files are `KSLC.dpr`,
-`KSLCMerge.dpr` and `KSLCComponents.dpk`. The `.lfm` files are the master of the forms for Lazarus, each
+`KSLCMerge.dpr` and `KSLCComponents.dpk` (`KSLCComponentsOld.dpk` for Delphi 6 - 2007). The `.lfm` files are the master of the forms for Lazarus, each
 form has a `.dfm` for Delphi too; `python tools/lfm2dfm.py --check` tells when the two differ.
 
 ## Tests

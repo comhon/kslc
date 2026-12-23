@@ -1,6 +1,8 @@
 
 program KSLC;
 
+{$I ksdefs.inc}
+
 {%File 'Todo.txt'}
 
 uses
@@ -37,8 +39,13 @@ uses
   uMultiEvent in 'uMultiEvent.pas',
   uKSRoomView in 'uKSRoomView.pas',
 {$IFDEF KS_JCL}
+  {$IFDEF KS_UNICODE}
+  JclDebug,
+  JclHookExcept,
+  {$ELSE}
   JclDebug in 'thirdparty\jcl\jclDebug.pas',
   JclHookExcept in 'thirdparty\jcl\JclHookExcept.pas',
+  {$ENDIF}
 {$ENDIF}
   uKSPixMap in 'uKSPixMap.pas',
   uKSImageIO in 'uKSImageIO.pas';
