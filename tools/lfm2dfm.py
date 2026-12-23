@@ -12,6 +12,7 @@ Two sets of form files exist because the Lazarus IDE writes .lfm and the Delphi 
   by this script: the same text without the lines that Delphi does not know
       LCLVersion         written by Lazarus
       Font.Quality       does not exist in Delphi 7 and older
+      BorderSpacing.*, ChildSizing.*, AnchorSide*.*    only the LCL has them (see LCL_ONLY)
   and with the case of Font.CharSet adjusted to what Delphi writes.
 
 usage:
@@ -23,9 +24,14 @@ usage:
     lfm2dfm.py --sync          after editing a form in Lazarus: bring the existing .dfm up to date with the .lfm
                                and run --check. Changed values and event handlers are copied, controls that are
                                new in the .lfm are added (with their position), controls that are gone from the
-                               .lfm are removed. The positions and sizes of the controls that exist in both stay
-                               as they are, and so do the form size and the properties only the .dfm has.
+                               .lfm are removed, so are the event handlers that are gone. A plain property that is
+                               new in the .lfm is added, one that is only in the .dfm is kept and reported (it can be
+                               one that only Delphi has). The positions and sizes of the controls that exist in both
+                               stay as they are, and so do the form size and the properties only the .dfm has.
                                Forms that have no .dfm yet get one. Nothing is changed when everything agrees.
+    lfm2dfm.py --verbose       with --sync: also list the properties that are only in the .dfm and were left alone
+    lfm2dfm.py --alias A=B     the class A in the .dfm is the class B in the .lfm (can be given more than once);
+                               TThinIcoButton=TSpeedButton is always known
     lfm2dfm.py file.lfm ...    limit the above to the given files
 """
 import glob
@@ -33,7 +39,7 @@ import os
 import re
 import sys
 
-DROP = re.compile(r"^\s*(LCLVersion|Font\.Quality)\s*=")
+LINE_PROPERTY = re.compile(r"^\s*([\w.]+)\s*=")
 CHARSET = re.compile(r"^(\s*)Font\.CharSet(\s*=)")
 STRING = re.compile(r"'((?:[^']|'')*)'")
 
@@ -41,10 +47,25 @@ STRING = re.compile(r"'((?:[^']|'')*)'")
 CLASS_ALIAS = {"TThinIcoButton": "TSpeedButton"}
 
 # not compared by --check: layout, and what only one of the two IDEs writes
-LAYOUT = re.compile(r"^(Left|Top|Width|Height|ClientWidth|ClientHeight|Align|Anchors|Position|"
-                    r"BorderSpacing\..*|Constraints\..*)$")
-IDE_ONLY = re.compile(r"^(LCLVersion|Font\.(Quality|Charset)|ParentColor|ParentBackground|DesignSize|PixelsPerInch|"
-                      r"OldCreateOrder|TextHeight)$", re.IGNORECASE)
+LAYOUT = re.compile(r"^(Left|Top|Width|Height|ClientWidth|ClientHeight|Align|Anchors|Position|Constraints\..*)$")
+IDE_ONLY = re.compile(r"^(Font\.Charset|ParentColor|ParentBackground|DesignSize|PixelsPerInch|"
+                     r"OldCreateOrder|TextHeight|(Horz|Vert)ScrollBar\.Page)$", re.IGNORECASE)
+# properties that only the LCL has: never copied into a .dfm, and left out of the lines that are copied or
+# converted, because the Delphi IDE refuses to load a form that has a property its component does not know.
+# Add a name here when the Delphi IDE complains about one.
+LCL_ONLY = re.compile(r"^(LCLVersion|Font\.Quality|BorderSpacing\..*|ChildSizing\..*|"
+                      r"AnchorSide(Left|Top|Right|Bottom)\..*)$")
+
+
+def dropped(line):
+    """a line of the .lfm that is not written to a .dfm"""
+    m = LINE_PROPERTY.match(line)
+    return bool(m and LCL_ONLY.match(m.group(1)))
+
+
+def skipped(k):
+    """properties that are neither compared nor copied"""
+    return bool(LAYOUT.match(k) or IDE_ONLY.match(k) or LCL_ONLY.match(k))
 
 
 def escape_non_ascii(line):
@@ -78,7 +99,7 @@ def escape_non_ascii(line):
 def convert(text):
     out = []
     for line in text.replace("\r\n", "\n").split("\n"):
-        if DROP.match(line):
+        if dropped(line):
             continue
         line = CHARSET.sub(r"\1Font.Charset\2", line)
         out.append(escape_non_ascii(line))
@@ -90,14 +111,15 @@ def convert(text):
 # ---------------------------------------------------------------------------------------------
 # a small reader of the form text format, enough to compare two forms
 
-HEADER = re.compile(r"^(object|inherited|inline)\s+(\w+)\s*(?::\s*(\w+))?\s*(?:\[\d+\])?\s*$")
+HEADER = re.compile(r"^(object|inherited|inline)\s+(\w+)\s*(?::\s*(\w+))?\s*(\[\d+\])?\s*$")
 PROPERTY = re.compile(r"^([\w.]+)\s*=\s*(.*)$")
 TOKEN = re.compile(r"'((?:[^']|'')*)'|#(\d+)|(\+)")
 
 
 class Obj(object):
-    def __init__(self, name, cls, parent):
+    def __init__(self, name, cls, parent, kw="object", idx=""):
         self.name, self.cls, self.parent = name, cls, parent
+        self.kw, self.idx = kw, idx                # object / inherited / inline, and the [n] of a form in a list
         self.props = {}
         self.children = []
         self.start = self.end = self.ins = 0   # line of the header, of the closing end, and after the last property
@@ -118,7 +140,7 @@ def parse_form(lines):
         s = lines[i].strip()
         m = HEADER.match(s)
         if m:
-            o = Obj(m.group(2), m.group(3) or "", cur)
+            o = Obj(m.group(2), m.group(3) or "", cur, m.group(1), m.group(4) or "")
             o.start, o.ins = i, i + 1
             cur.children.append(o)
             cur = o
@@ -233,13 +255,14 @@ def compare(lfm_path, dfm_path):
         if CLASS_ALIAS.get(b.cls, b.cls) != CLASS_ALIAS.get(a.cls, a.cls):
             out.append("%s: class %s in the .lfm, %s in the .dfm" % (p, a.cls, b.cls))
         for k in sorted(set(a.props) | set(b.props)):
-            if LAYOUT.match(k) or IDE_ONLY.match(k):
+            if skipped(k):
                 continue
-            is_event = k.startswith("On")
             if k in a.props and k in b.props:
                 if value(a.props[k]) != value(b.props[k]):
                     out.append("%s.%s: %s in the .lfm, %s in the .dfm" % (p, k, a.props[k][:40], b.props[k][:40]))
-            elif is_event:
+            elif k in a.props or k.startswith("On"):
+                # only in the .dfm is fine for a plain property: Delphi writes some that the LCL does not know
+                # (BevelKind) and some that are defaults for Lazarus (Font.Style = []); an event has to be in both
                 out.append("%s.%s only in the %s" % (p, k, ".lfm" if k in a.props else ".dfm"))
     return out
 
@@ -257,7 +280,7 @@ def convert_lines(lines):
     """the lines of the .lfm as they are written in a .dfm"""
     out = []
     for line in lines:
-        if DROP.match(line):
+        if dropped(line):
             continue
         out.append(escape_non_ascii(CHARSET.sub(r"\1Font.Charset\2", line)))
     return out
@@ -279,6 +302,7 @@ def sync(lfm_path, dfm_path):
     dfm_lines, dfm = read_form_lines(dfm_path, "latin-1")
     edits = []    # (first line, line after the last replaced one, new lines, sequence number)
     done = []
+    notes = []    # what was left alone and may need a look
     gone = []     # paths whose whole subtree is added or removed
 
     def inside(p):
@@ -298,24 +322,30 @@ def sync(lfm_path, dfm_path):
         a, b = lfm[p], dfm[p]
         if CLASS_ALIAS.get(b.cls, b.cls) != CLASS_ALIAS.get(a.cls, a.cls):
             line = dfm_lines[b.start]
-            add(b.start, b.start + 1, [line[:indent_of(line)] + "object %s: %s" % (b.name, a.cls)])
+            add(b.start, b.start + 1, [line[:indent_of(line)] + "%s %s: %s%s" % (b.kw, b.name, a.cls, b.idx)])
             done.append("%s: class %s -> %s" % (p, b.cls, a.cls))
         for k in a.props:
-            if LAYOUT.match(k) or IDE_ONLY.match(k):
+            if skipped(k):
                 continue
             if k in b.props:
                 if value(a.props[k]) != value(b.props[k]):
                     first, last = b.props_pos[k]
                     add(first, last + 1, property_lines(a, b, k))
                     done.append("%s.%s changed" % (p, k))
-            elif k.startswith("On"):
+            else:
                 add(b.ins, b.ins, property_lines(a, b, k))
                 done.append("%s.%s added" % (p, k))
         for k in b.props:
-            if k.startswith("On") and k not in a.props:
+            if k in a.props or skipped(k):
+                continue
+            if k.startswith("On"):
                 first, last = b.props_pos[k]
                 add(first, last + 1, [])
                 done.append("%s.%s removed" % (p, k))
+            else:
+                # without knowing the component it cannot be told whether the property went back to its default
+                # in Lazarus or whether it is one that only Delphi has, so it stays and is only reported
+                notes.append("%s.%s is only in the .dfm, left as it is" % (p, k))
         # controls that are new in the .lfm, in the order of the .lfm, at the end of the parent
         for c in a.children:
             cp = p + "/" + c.name
@@ -339,14 +369,22 @@ def sync(lfm_path, dfm_path):
     if edits:
         with open(dfm_path, "wb") as f:
             f.write(("\r\n".join(dfm_lines) + "\r\n").encode("latin-1"))
-    return done
+    return done, notes
 
 
 def main(argv):
     check = "--check" in argv
     force = "--force" in argv
     do_sync = "--sync" in argv
-    files = [a for a in argv if not a.startswith("--")]
+    files = []
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--alias" and i + 1 < len(argv) and "=" in argv[i + 1]:
+            CLASS_ALIAS[argv[i + 1].split("=", 1)[0]] = argv[i + 1].split("=", 1)[1]
+            i += 1
+        elif not argv[i].startswith("--"):
+            files.append(argv[i])
+        i += 1
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)
     if not files:
@@ -365,8 +403,12 @@ def main(argv):
                 print(name + ":", d)
             bad += len(diff)
         elif os.path.exists(dfm) and do_sync and not force:
-            for what in sync(lfm, dfm):
+            done, notes = sync(lfm, dfm)
+            for what in done:
                 print(name + ":", what)
+            if "--verbose" in argv:
+                for what in notes:
+                    print(name + ": note:", what)
             diff = compare(lfm, dfm)
             for d in diff:
                 print(name + ": still different:", d)

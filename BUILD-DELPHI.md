@@ -84,7 +84,10 @@ After changing a form in Lazarus run `tools/sync_forms.sh` (Windows: `tools\sync
 `--sync`. It copies changed values and event handlers into the `.dfm`, adds the controls that are new in
 the `.lfm` (with the position they have there) and removes the ones that are gone, and leaves the
 positions and sizes of the other controls as they are, so the history of the files stays readable.
-Nothing is written when the two already agree. After changing a form in Delphi make the same change in
+A plain property that is new in the `.lfm` (`Visible = False`) is copied too, except the ones that only
+the LCL has (`LCL_ONLY` in the script; add a name there when the Delphi IDE complains about a property
+when it loads a form). A property that is only in the `.dfm` stays, because it can be one that only
+Delphi has (`BevelKind`); `--verbose` lists them. Nothing is written when the two already agree. After changing a form in Delphi make the same change in
 the `.lfm` by hand; `--check` lists what is not the same (controls, classes, event handlers and values;
 positions and sizes are not compared, because Lazarus and Delphi write slightly different numbers for
 the same layout). Only standard VCL components are used.
