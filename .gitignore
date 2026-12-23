@@ -57,3 +57,6 @@ Win64/
 
 # Application bundle for Mac OS
 *.app/
+# Python
+__pycache__/
+*.pyc
