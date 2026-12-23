@@ -7,6 +7,7 @@ interface
 uses
 	SysUtils,
 	Classes,
+	Types,
 	Graphics,
 	Controls,
 	uKSGraphic;

@@ -9,6 +9,7 @@ uses
 	SysUtils,
 	Variants,
 	Classes,
+	Types,
 	Graphics,
 	Controls,
 	Forms,
