@@ -24,6 +24,8 @@
 //                 copy in thirdparty; ignored by Delphi 2009 and newer, see KS_JCL2)
 //   KS_JCL2     - Delphi 2009 and newer: build with the JCL 2.x installed in the IDE
 //   KS_GZ_DLL   - read and write Map.bin through zlib1.dll instead of the built-in gzip (uKSGz)
+//   KS_NO_CRASHLOG - do not install the exception logger of uKSCrashLog (for example when another tool
+//                 takes over the exceptions)
 //
 // Rules for the "neutral" units (uKSPixMap and friends): no generics, no for-in,
 // no inline variable declarations, no NativeInt or PtrUInt, no pointer-to-integer

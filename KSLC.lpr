@@ -51,7 +51,8 @@ uses
   JclHookExcept in '..\..\Lib\D6\JCL\source\JclHookExcept.pas',
   {$ENDIF}
   uKSPixMap in 'uKSPixMap.pas',
-  uKSImageIO in 'uKSImageIO.pas';
+  uKSImageIO in 'uKSImageIO.pas',
+  uKSCrashLog in 'uKSCrashLog.pas';
 
 
 
@@ -176,6 +177,7 @@ begin
 
 	gLog := TKSLog.Create(LOG_INFO);
 	gLog.Log(LOG_INFO, 'Initializing');
+	InstallCrashLog(gLog);
 
     {$IFDEF JCLENA}
 	// initialize JCL debugging:

@@ -48,7 +48,8 @@ uses
   {$ENDIF}
 {$ENDIF}
   uKSPixMap in 'uKSPixMap.pas',
-  uKSImageIO in 'uKSImageIO.pas';
+  uKSImageIO in 'uKSImageIO.pas',
+  uKSCrashLog in 'uKSCrashLog.pas';
 
 {$R *.res}
 
@@ -172,6 +173,7 @@ begin
 	InitializeSettings;
 	gLog := TKSLog.Create(LOG_INFO);
 	gLog.Log(LOG_INFO, 'Initializing');
+	InstallCrashLog(gLog);
 
 	{$IFDEF KS_JCL}
 	// initialize JCL debugging:
