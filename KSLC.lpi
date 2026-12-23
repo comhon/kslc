@@ -29,8 +29,7 @@
     </General>
     <VersionInfo>
       <UseVersionInfo Value="True"/>
-      <MinorVersionNr Value="3"/>
-      <RevisionNr Value="18"/>
+      <MinorVersionNr Value="4"/>
       <StringTable FileDescription="Knytt Stories Level Composer" LegalCopyright="Made since 2007 by _MadMaXoft(o)" OriginalFilename="KSLC.exe"/>
     </VersionInfo>
     <BuildModes Count="2">
