@@ -64,7 +64,6 @@ object dlgDuplicateRooms: TdlgDuplicateRooms
     Width = 501
     Align = alTop
     BevelOuter = bvNone
-    Caption = '$0000FF'
     ClientHeight = 149
     ClientWidth = 501
     TabOrder = 2
