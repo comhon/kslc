@@ -12,6 +12,7 @@ Two sets of form files exist because the Lazarus IDE writes .lfm and the Delphi 
   by this script: the same text without the lines that Delphi does not know
       LCLVersion         written by Lazarus
       Font.Quality       does not exist in Delphi 7 and older
+      BorderSpacing.*, ChildSizing.*, AnchorSide*.*    only the LCL has them (see LCL_ONLY)
   and with the case of Font.CharSet adjusted to what Delphi writes.
 
 usage:
@@ -36,7 +37,7 @@ import os
 import re
 import sys
 
-DROP = re.compile(r"^\s*(LCLVersion|Font\.Quality)\s*=")
+LINE_PROPERTY = re.compile(r"^\s*([\w.]+)\s*=")
 CHARSET = re.compile(r"^(\s*)Font\.CharSet(\s*=)")
 STRING = re.compile(r"'((?:[^']|'')*)'")
 
@@ -44,13 +45,20 @@ STRING = re.compile(r"'((?:[^']|'')*)'")
 CLASS_ALIAS = {"TThinIcoButton": "TSpeedButton"}
 
 # not compared by --check: layout, and what only one of the two IDEs writes
-LAYOUT = re.compile(r"^(Left|Top|Width|Height|ClientWidth|ClientHeight|Align|Anchors|Position|"
-                    r"BorderSpacing\..*|Constraints\..*)$")
-IDE_ONLY = re.compile(r"^(LCLVersion|Font\.(Quality|Charset)|ParentColor|ParentBackground|DesignSize|PixelsPerInch|"
+LAYOUT = re.compile(r"^(Left|Top|Width|Height|ClientWidth|ClientHeight|Align|Anchors|Position|Constraints\..*)$")
+IDE_ONLY = re.compile(r"^(Font\.Charset|ParentColor|ParentBackground|DesignSize|PixelsPerInch|"
                      r"OldCreateOrder|TextHeight|(Horz|Vert)ScrollBar\.Page)$", re.IGNORECASE)
-# properties that only the LCL has: never copied into a .dfm, because the Delphi IDE refuses to load a form
-# that has a property its component does not know. Add a name here when the Delphi IDE complains about one.
-LCL_ONLY = re.compile(r"^(ChildSizing\..*|AnchorSide(Left|Top|Right|Bottom)\..*)$")
+# properties that only the LCL has: never copied into a .dfm, and left out of the lines that are copied or
+# converted, because the Delphi IDE refuses to load a form that has a property its component does not know.
+# Add a name here when the Delphi IDE complains about one.
+LCL_ONLY = re.compile(r"^(LCLVersion|Font\.Quality|BorderSpacing\..*|ChildSizing\..*|"
+                      r"AnchorSide(Left|Top|Right|Bottom)\..*)$")
+
+
+def dropped(line):
+    """a line of the .lfm that is not written to a .dfm"""
+    m = LINE_PROPERTY.match(line)
+    return bool(m and LCL_ONLY.match(m.group(1)))
 
 
 def skipped(k):
@@ -89,7 +97,7 @@ def escape_non_ascii(line):
 def convert(text):
     out = []
     for line in text.replace("\r\n", "\n").split("\n"):
-        if DROP.match(line):
+        if dropped(line):
             continue
         line = CHARSET.sub(r"\1Font.Charset\2", line)
         out.append(escape_non_ascii(line))
@@ -270,7 +278,7 @@ def convert_lines(lines):
     """the lines of the .lfm as they are written in a .dfm"""
     out = []
     for line in lines:
-        if DROP.match(line):
+        if dropped(line):
             continue
         out.append(escape_non_ascii(CHARSET.sub(r"\1Font.Charset\2", line)))
     return out
