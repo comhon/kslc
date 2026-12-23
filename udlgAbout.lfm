@@ -1,12 +1,12 @@
 object dlgAbout: TdlgAbout
   Left = -657
-  Height = 389
+  Height = 409
   Top = 97
   Width = 409
   BorderIcons = [biSystemMenu]
   BorderStyle = bsSingle
   Caption = 'About KSLC'
-  ClientHeight = 389
+  ClientHeight = 409
   ClientWidth = 409
   Color = clBtnFace
   Font.Color = clWindowText
@@ -54,7 +54,7 @@ object dlgAbout: TdlgAbout
   object Label5: TLabel
     Left = 20
     Height = 13
-    Top = 125
+    Top = 145
     Width = 169
     Caption = 'The program is licensed under GPL:'
     ParentColor = False
@@ -62,7 +62,7 @@ object dlgAbout: TdlgAbout
   object Label6: TLabel
     Left = 36
     Height = 13
-    Top = 145
+    Top = 165
     Width = 104
     Caption = 'You can use it for free'
     ParentColor = False
@@ -70,7 +70,7 @@ object dlgAbout: TdlgAbout
   object Label7: TLabel
     Left = 36
     Height = 13
-    Top = 165
+    Top = 185
     Width = 121
     Caption = 'You can give it to anyone'
     ParentColor = False
@@ -78,7 +78,7 @@ object dlgAbout: TdlgAbout
   object Label8: TLabel
     Left = 36
     Height = 13
-    Top = 185
+    Top = 205
     Width = 116
     Caption = 'You can get the sources'
     ParentColor = False
@@ -86,7 +86,7 @@ object dlgAbout: TdlgAbout
   object Label9: TLabel
     Left = 4
     Height = 13
-    Top = 208
+    Top = 228
     Width = 80
     Caption = 'Big thanks go to:'
     ParentColor = False
@@ -94,7 +94,7 @@ object dlgAbout: TdlgAbout
   object Label10: TLabel
     Left = 20
     Height = 13
-    Top = 228
+    Top = 248
     Width = 198
     Caption = 'Nifflas for creating such a wonderful game'
     ParentColor = False
@@ -102,7 +102,7 @@ object dlgAbout: TdlgAbout
   object Label11: TLabel
     Left = 20
     Height = 13
-    Top = 248
+    Top = 268
     Width = 144
     Caption = 'All the level and media authors'
     ParentColor = False
@@ -110,7 +110,7 @@ object dlgAbout: TdlgAbout
   object Label12: TLabel
     Left = 20
     Height = 13
-    Top = 268
+    Top = 288
     Width = 196
     Caption = 'Girl from mars for the Level-o-Metric tileset'
     ParentColor = False
@@ -126,7 +126,7 @@ object dlgAbout: TdlgAbout
   object Label14: TLabel
     Left = 20
     Height = 13
-    Top = 288
+    Top = 308
     Width = 308
     Caption = 'All the people in the forum who helped with bugs and suggestions'
     ParentColor = False
@@ -134,7 +134,7 @@ object dlgAbout: TdlgAbout
   object tlGoToKS: TButton
     Left = 4
     Height = 25
-    Top = 312
+    Top = 332
     Width = 401
     Anchors = [akLeft, akRight, akBottom]
     Caption = 'Go to egomassive''s Knytt Stories page'
@@ -144,7 +144,7 @@ object dlgAbout: TdlgAbout
   object tlGoToSF: TButton
     Left = 4
     Height = 25
-    Top = 336
+    Top = 356
     Width = 401
     Anchors = [akLeft, akRight, akBottom]
     Caption = 'Go to Nifflas'' Support Forums'
@@ -154,7 +154,7 @@ object dlgAbout: TdlgAbout
   object tlGoToKSLC: TButton
     Left = 4
     Height = 25
-    Top = 360
+    Top = 380
     Width = 401
     Anchors = [akLeft, akRight, akBottom]
     Caption = 'Go to KSLC homepage'
@@ -167,6 +167,14 @@ object dlgAbout: TdlgAbout
     Top = 104
     Width = 234
     Caption = 'Source code was migrated to Lazarus by Comhon'
+    ParentColor = False
+  end
+  object Label16: TLabel
+    Left = 20
+    Height = 13
+    Top = 124
+    Width = 330
+    Caption = 'Lazarus port and level merger made with Claude (Anthropic)'
     ParentColor = False
   end
 end
