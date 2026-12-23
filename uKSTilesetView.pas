@@ -8,6 +8,7 @@ uses
 	Messages,
 	SysUtils,
 	Classes,
+	Types,
 	Controls,
 	Graphics,
 	uKSPixMap,

@@ -1,10 +1,13 @@
 package KSLCComponents;
 
 // Design-time package of the KSLC components (TKSMapView, TKSRoomView, TKSTilesetView,
-// TKSObjectChooser) for Delphi. The forms of KSLC use them, so install this package before opening
-// the forms in the IDE. For the Lazarus package see KSLCComponents.lpk.
-
-{$I ksdefs.inc}
+// TKSObjectChooser) for Delphi 2009 and newer. The forms of KSLC use them, so install this package
+// before opening the forms in the IDE.
+//
+// There are no conditional directives in this file on purpose: the IDE reads and rewrites the
+// requires / contains lists without evaluating them. Other Delphi versions have their own file:
+//   Delphi 6 - 2007   KSLCComponentsOld.dpk (it also contains the PNG unit of the original build)
+//   Lazarus           KSLCComponents.lpk
 
 {$R *.res}
 {$R 'KSLCComponents.dcr'}
@@ -37,16 +40,6 @@ requires
   vcl;
 
 contains
-{$IFNDEF KS_UNICODE}
-  // Delphi 6 .. 2007: the PNG reader of the original KSLC (the VCL of Delphi 2009 and newer has its own)
-  pngimage in 'thirdparty\png\pngimage.pas',
-  pngextra in 'thirdparty\png\pngextra.pas',
-  pnglang in 'thirdparty\png\pnglang.pas',
-  zlibpas in 'thirdparty\png\zlibpas.pas',
-{$ENDIF}
-{$IFDEF KS_GZ_DLL}
-  ZLib1Dll in 'thirdparty\zlib\ZLib1Dll.pas',
-{$ENDIF}
   uKSRoomView in 'uKSRoomView.pas',
   uKSRepresentations in 'uKSRepresentations.pas',
   uKSLog in 'uKSLog.pas',

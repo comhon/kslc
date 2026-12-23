@@ -7,6 +7,7 @@ interface
 
 uses
 	Classes,
+	Types,
 	Graphics,
 	uMultiEvent;
 

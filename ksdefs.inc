@@ -20,7 +20,9 @@
 //   KS_CHECKS   - (set by you) keep range and overflow checking on, for tests
 //
 // Defines you may set in the project options:
-//   KS_JCL      - build with the JEDI Code Library for exception logging (KSLC.dpr, Delphi only)
+//   KS_JCL      - build with the JEDI Code Library for exception logging (KSLC.dpr, Delphi 6 - 2007: the old
+//                 copy in thirdparty; ignored by Delphi 2009 and newer, see KS_JCL2)
+//   KS_JCL2     - Delphi 2009 and newer: build with the JCL 2.x installed in the IDE
 //   KS_GZ_DLL   - read and write Map.bin through zlib1.dll instead of the built-in gzip (uKSGz)
 //
 // Rules for the "neutral" units (uKSPixMap and friends): no generics, no for-in,
@@ -69,6 +71,16 @@
 {$ENDIF}
 {$IFDEF POSIX}
   {$DEFINE KS_UNIX}
+{$ENDIF}
+
+// KS_JCL is also in the old Delphi 7 project options (KSLC.dof), and the IDE of a newer Delphi takes those
+// over into its own project file. The JCL 1.x copy in thirdparty is too old for Delphi 2009 and newer,
+// so there KS_JCL is dropped, and only KS_JCL2 turns the crash log on (with the JCL of the IDE).
+{$IFDEF KS_UNICODE}
+  {$UNDEF KS_JCL}
+  {$IFDEF KS_JCL2}
+    {$DEFINE KS_JCL}
+  {$ENDIF}
 {$ENDIF}
 
 {$IFNDEF KS_CHECKS}

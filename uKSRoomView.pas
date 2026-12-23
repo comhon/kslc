@@ -7,6 +7,7 @@ interface
 
 uses
 	Classes,
+	Types,
 	SysUtils,
 	Controls,
 	Forms,
@@ -461,7 +462,10 @@ end;
 //Added function to simplify Delpi->Lazarus compatibility
 function Rect(aLeft,aTop,aRight,aBottom: LongInt): TRect;
 begin
-	result := TRect.Create(aLeft,aTop,aRight,aBottom);
+	result.Left := aLeft;		// not TRect.Create: Delphi 7 has no methods on TRect
+	result.Top := aTop;
+	result.Right := aRight;
+	result.Bottom := aBottom;
 end;
 
 procedure TKSRoomView.Paint();
