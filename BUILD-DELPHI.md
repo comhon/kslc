@@ -17,7 +17,8 @@ cannot handle conditional directives in the `contains` list of a package. Nothin
 |---|---|---|---|
 | PNG reading | `thirdparty\png` (TPNGObject of the original build) | VCL `pngimage` | VCL `Vcl.Imaging.pngimage` |
 | gzip (Map.bin) | built in (`uKSFlate`, `uKSGz`) | same | same |
-| crash log with stack trace | old JCL in `thirdparty\jcl`, define `KS_JCL` | JCL 2.x from the JCL installer, define `KS_JCL2` (or leave it out) | same |
+| unhandled exceptions in the Log tab | `uKSCrashLog`: class, message, address (no library) | same | same |
+| crash log with stack trace (optional) | old JCL in `thirdparty\jcl`, define `KS_JCL` | JCL 2.x from the JCL installer, define `KS_JCL2` | same |
 
 `zlib1.dll` is **not** needed. If you want the original DLL anyway (it was published as `zlib1.zip`
 on the KSLC page of xoft.cz), define `KS_GZ_DLL` and put the DLL next to the exe; the DLL has to have
@@ -49,6 +50,22 @@ Do not put `thirdparty\png` on the search path of Delphi 2009 or newer, they hav
 
 Win64 is expected to work (no inline assembler, no pointer-to-integer casts), but is untested.
 
+## Crash log
+
+Exceptions that nobody handled are written to the Log tab by `uKSCrashLog` (class, message, address; in the
+Lazarus build also a call stack, with line numbers when it is built with debug info). It needs nothing
+extra and is the same in Delphi and in Lazarus. It is installed by `InstallCrashLog` in `KSLC.dpr` and
+`KSLC.lpr`; define `KS_NO_CRASHLOG` to leave it out.
+
+A call stack in Delphi comes from an optional tool beside it:
+
+- JCL (`KS_JCL` for Delphi 6 - 2007, `KS_JCL2` for newer ones, see above): the old crash dialog with the link to the
+  bug forum and a stack trace in the Log.
+- madExcept: enable it in the IDE (Project / madExcept settings). Its settings go to `KSLC.mes`, which belongs in
+  the repository. madExcept patches the exe after the build, so a build from the command line has to run
+  `madExceptPatch.exe` afterwards. The combination with `uKSCrashLog` has not been tried; if madExcept does not
+  show its dialog for an exception, define `KS_NO_CRASHLOG`.
+
 ## Forms
 
 Each form has two files, `.lfm` for Lazarus and `.dfm` for Delphi, and the two have to say the same.
@@ -68,7 +85,7 @@ and Delphi write slightly different numbers for the same layout). Only standard 
 
 ## Compiler switches (see `ksdefs.inc`)
 
-`KS_JCL`, `KS_JCL2`, `KS_GZ_DLL`, `KS_CHECKS` (keep range and overflow checking on), `KS_FPC_UNICODE`
+`KS_JCL`, `KS_JCL2`, `KS_NO_CRASHLOG`, `KS_GZ_DLL`, `KS_CHECKS` (keep range and overflow checking on), `KS_FPC_UNICODE`
 (Free Pascal in the mode of Delphi 2009+, for checking the neutral units).
 
 ## Tests
