@@ -30,6 +30,8 @@ usage:
                                stay as they are, and so do the form size and the properties only the .dfm has.
                                Forms that have no .dfm yet get one. Nothing is changed when everything agrees.
     lfm2dfm.py --verbose       with --sync: also list the properties that are only in the .dfm and were left alone
+    lfm2dfm.py --alias A=B     the class A in the .dfm is the class B in the .lfm (can be given more than once);
+                               TThinIcoButton=TSpeedButton is always known
     lfm2dfm.py file.lfm ...    limit the above to the given files
 """
 import glob
@@ -374,7 +376,15 @@ def main(argv):
     check = "--check" in argv
     force = "--force" in argv
     do_sync = "--sync" in argv
-    files = [a for a in argv if not a.startswith("--")]
+    files = []
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--alias" and i + 1 < len(argv) and "=" in argv[i + 1]:
+            CLASS_ALIAS[argv[i + 1].split("=", 1)[0]] = argv[i + 1].split("=", 1)[1]
+            i += 1
+        elif not argv[i].startswith("--"):
+            files.append(argv[i])
+        i += 1
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)
     if not files:
