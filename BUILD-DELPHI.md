@@ -78,10 +78,16 @@ The `.dfm` of the forms that were written in Lazarus (`udlgroomview`, `ufrmlevel
 
     python tools/lfm2dfm.py            # writes the .dfm that are missing
     python tools/lfm2dfm.py --check     # compares every .lfm with its .dfm, fails when they differ
+    python tools/lfm2dfm.py --sync      # brings the existing .dfm up to date with the .lfm, then checks
 
-After changing a form in one IDE make the same change in the other file; `--check` lists what is not the
-same (controls, classes, event handlers and values; positions and sizes are not compared, because Lazarus
-and Delphi write slightly different numbers for the same layout). Only standard VCL components are used.
+After changing a form in Lazarus run `tools/sync_forms.sh` (Windows: `tools\sync_forms.bat`), which is
+`--sync`. It copies changed values and event handlers into the `.dfm`, adds the controls that are new in
+the `.lfm` (with the position they have there) and removes the ones that are gone, and leaves the
+positions and sizes of the other controls as they are, so the history of the files stays readable.
+Nothing is written when the two already agree. After changing a form in Delphi make the same change in
+the `.lfm` by hand; `--check` lists what is not the same (controls, classes, event handlers and values;
+positions and sizes are not compared, because Lazarus and Delphi write slightly different numbers for
+the same layout). Only standard VCL components are used.
 
 ## Compiler switches (see `ksdefs.inc`)
 
